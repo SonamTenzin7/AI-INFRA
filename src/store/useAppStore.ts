@@ -161,3 +161,6 @@ export const useAppStore = create<AppState>()(
     },
   ),
 )
+
+// Dev-only handle for automated UI checks.
+if (import.meta.env.DEV) (window as unknown as { __app: typeof useAppStore }).__app = useAppStore

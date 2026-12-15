@@ -54,6 +54,7 @@ export function CameraRig() {
   const shot = useAppStore((s) => s.shot)
   const setWalkLocked = useAppStore((s) => s.setWalkLocked)
   const { camera, setEvents } = useThree()
+  if (import.meta.env.DEV) (window as unknown as { __cam: THREE.Camera }).__cam = camera
   const orbit = useRef<OrbitImpl>(null)
   const pl = useRef<PLImpl>(null)
   const anim = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null)

@@ -182,8 +182,9 @@ export interface CameraShot {
 
 export function shotForRack(rack: RackDef): CameraShot {
   return {
-    pos: rackLocalToWorld(rack, [0.9, 1.55, 2.6]).toArray() as [number, number, number],
-    target: rackLocalToWorld(rack, [0, 1.1, 0.3]).toArray() as [number, number, number],
+    // the cold aisle is only 1.2 m wide: frame diagonally from inside it
+    pos: rackLocalToWorld(rack, [1.7, 1.45, 1.3]).toArray() as [number, number, number],
+    target: rackLocalToWorld(rack, [0, 1.15, 0.6]).toArray() as [number, number, number],
   }
 }
 
@@ -192,11 +193,11 @@ export function shotForItem(rack: RackDef, item: RackItem, open: boolean): Camer
   const z = SERVER_Z_OUT
   return open
     ? {
-        pos: rackLocalToWorld(rack, [0.22, y + 0.78, z + 0.62]).toArray() as [number, number, number],
+        pos: rackLocalToWorld(rack, [0.16, y + 0.72, 1.55]).toArray() as [number, number, number],
         target: rackLocalToWorld(rack, [0, y, z - 0.02]).toArray() as [number, number, number],
       }
     : {
-        pos: rackLocalToWorld(rack, [0.55, y + 0.55, z + 1.05]).toArray() as [number, number, number],
+        pos: rackLocalToWorld(rack, [0.75, y + 0.45, 1.65]).toArray() as [number, number, number],
         target: rackLocalToWorld(rack, [0, y, z]).toArray() as [number, number, number],
       }
 }

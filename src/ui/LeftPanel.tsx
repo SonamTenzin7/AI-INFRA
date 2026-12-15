@@ -35,7 +35,7 @@ export function LeftPanel() {
   const toggleBookmark = useAppStore((s) => s.toggleBookmark)
 
   return (
-    <div className="panel absolute top-17 bottom-3 left-3 flex w-64 flex-col gap-4 overflow-y-auto p-3 text-xs">
+    <div className="panel absolute z-20 top-17 bottom-3 left-3 flex w-64 flex-col gap-4 overflow-y-auto p-3 text-xs">
       <section className="flex flex-col gap-2">
         <h3 className="panel-h">View</h3>
         <div className="flex flex-wrap gap-1.5">

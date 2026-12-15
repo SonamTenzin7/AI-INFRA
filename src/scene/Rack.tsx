@@ -3,7 +3,6 @@ import { useRef } from 'react'
 import type * as THREE from 'three'
 import { RACK_D, RACK_H, RACK_UNITS, RACK_W, U, U_BASE, itemCenterY, type RackDef } from '../data/layout'
 import { useAppStore } from '../store/useAppStore'
-import { Label } from './Label'
 import { M } from './materials'
 import { Pickable } from './Pickable'
 import { Box, Cyl, Pipe, damp } from './prims'
@@ -96,7 +95,7 @@ export function Rack({ rack }: { rack: RackDef }) {
         ))}
       </Pickable>
 
-      {selected && <Label position={[0, RACK_H + 0.25, hd]} text={`Rack ${rack.label}`} sub={KIND_NAME[rack.kind]} force />}
+      
     </group>
   )
 }

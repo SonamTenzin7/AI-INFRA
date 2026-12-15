@@ -58,7 +58,7 @@ export function Facility() {
           </group>
         ))}
       </Pickable>
-      <Label position={[6.9, 2.6, -4]} text="Switchgear" tone="part" />
+      <Label position={[6.9, 2.6, -4]} text="Switchgear" tone="part" hall />
       <Pickable label="UPS modules (double conversion)" onPick={() => inspect('ups')}>
         {[-6.3, -5.35, -4.4].map((z) => (
           <group key={z}>
@@ -67,7 +67,7 @@ export function Facility() {
           </group>
         ))}
       </Pickable>
-      <Label position={[10, 2.4, -5.35]} text="UPS" tone="part" />
+      <Label position={[10, 2.4, -5.35]} text="UPS" tone="part" hall />
       <Pickable label="UPS battery cabinets (Li-ion)" onPick={() => inspect('battery')}>
         {[-3.5, -2.75, -2.0].map((z) => (
           <group key={z}>
@@ -76,11 +76,11 @@ export function Facility() {
           </group>
         ))}
       </Pickable>
-      <Label position={[10, 2.4, -2.75]} text="Batteries" tone="part" />
+      <Label position={[10, 2.4, -2.75]} text="Batteries" tone="part" hall />
       <Pickable label="Floor PDU / RPP" onPick={() => inspect('rpp')}>
         <Box p={[8.4, 0.95, -6.9]} s={[0.9, 1.9, 0.9]} m={M.cabinetLight} shadow />
       </Pickable>
-      <Label position={[8.4, 2.2, -6.9]} text="PDU / RPP" tone="part" />
+      <Label position={[8.4, 2.2, -6.9]} text="PDU / RPP" tone="part" hall />
 
       {/* ── mechanical room ── */}
       <Pickable label="Facility water pumps (N+1)" onPick={() => inspect('facility-pumps')}>
@@ -92,12 +92,12 @@ export function Facility() {
           </group>
         ))}
       </Pickable>
-      <Label position={[8.05, 1.7, 2.5]} text="Facility pumps" tone="part" />
+      <Label position={[8.05, 1.7, 2.5]} text="Facility pumps" tone="part" hall />
       <Pickable label="Trim chiller" onPick={() => inspect('chiller')}>
         <Box p={[8.3, 0.95, 5.35]} s={[2.6, 1.9, 1.6]} m={M.cabinetLight} shadow />
         <Cyl p={[7.6, 1.2, 5.35]} s={[0.3, 1.8, 0.3]} r={[0, 0, Math.PI / 2]} m={M.steel} />
       </Pickable>
-      <Label position={[8.3, 2.2, 5.35]} text="Trim chiller" tone="part" />
+      <Label position={[8.3, 2.2, 5.35]} text="Trim chiller" tone="part" hall />
       <Pickable label="Facility water loop · buffer / expansion tank" onPick={() => inspect('fws-loop')}>
         <Cyl p={[10.3, 1.1, 5.35]} s={[0.45, 2.2, 0.45]} m={M.fws} shadow />
       </Pickable>
@@ -116,12 +116,12 @@ export function Facility() {
           </group>
         ))}
       </Pickable>
-      <Label position={[14, 2.7, -4]} text="Transformers" tone="part" />
+      <Label position={[14, 2.7, -4]} text="Transformers" tone="part" hall />
       <Pickable label="Standby generator" onPick={() => inspect('generator')}>
         <Box p={[18, 1.25, -4.1]} s={[2.6, 2.5, 4.8]} m={M.cabinetLight} shadow />
         <Cyl p={[18.6, 2.9, -5.6]} s={[0.12, 0.8, 0.12]} m={M.steel} />
       </Pickable>
-      <Label position={[18, 3.2, -4.1]} text="Generator" tone="part" />
+      <Label position={[18, 3.2, -4.1]} text="Generator" tone="part" hall />
       <Pickable label="Dry coolers (heat rejection)" onPick={() => inspect('dry-cooler')}>
         {[14.3, 16.7, 19.1].map((x) => (
           <group key={x}>
@@ -139,7 +139,7 @@ export function Facility() {
           )),
         )}
       </group>
-      <Label position={[16.7, 3.0, 4.3]} text="Dry coolers" tone="part" />
+      <Label position={[16.7, 3.0, 4.3]} text="Dry coolers" tone="part" hall />
     </group>
   )
 }

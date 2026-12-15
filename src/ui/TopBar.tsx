@@ -22,7 +22,7 @@ export function TopBar() {
   if (open) crumbs.push({ label: 'Chassis open' })
 
   return (
-    <div className="panel absolute top-3 right-3 left-3 flex h-11 items-center gap-4 px-4">
+    <div className="panel absolute z-20 top-3 right-3 left-3 flex h-11 items-center gap-4 px-4">
       <div className="flex items-baseline gap-2">
         <span className="text-sm font-semibold tracking-wide text-slate-100">AI DATA CENTRE</span>
         <span className="text-xs text-slate-500">Engineering Simulator</span>
