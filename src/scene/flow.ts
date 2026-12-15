@@ -55,9 +55,13 @@ const fragment = /* glsl */ `
     float s = vS + facing * vR * 2.2;
     float ph = fract((s - uTime * uSpeed) / spacing);
     float stripe = smoothstep(0.0, 0.1, ph) * (1.0 - smoothstep(0.3, 0.45, ph));
-    float light = 0.55 + 0.45 * max(dot(n, normalize(vec3(0.3, 1.0, 0.4))), 0.0);
-    float fres = pow(1.0 - facing, 2.5);
-    vec3 col = uColor * light * 0.7 + uColor * stripe * mix(0.25, 0.85, uFlowing) + vec3(0.75, 0.85, 1.0) * fres * 0.45;
+    float light = 0.6 + 0.4 * max(dot(n, normalize(vec3(0.3, 1.0, 0.4))), 0.0);
+    // dark rim gives every pipe a crisp outline against both the light hall and the dark floor
+    float rim = smoothstep(0.0, 0.45, facing);
+    vec3 base = uColor * light * mix(0.45, 1.0, rim);
+    // moving bands: lighter tint of the same hue, so flow reads without washing the colour out
+    vec3 col = mix(base, mix(uColor, vec3(1.0), 0.35), stripe * mix(0.2, 0.6, uFlowing));
+    col += vec3(1.0) * pow(max(dot(reflect(-vView, n), normalize(vec3(0.3, 1.0, 0.4))), 0.0), 24.0) * 0.25;
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }
@@ -113,10 +117,10 @@ export function setStream(key: string, tempC: number, velocity: number) {
 
 export const TEMP_STOPS: [number, string][] = [
   [20, '#1f5fd1'],
-  [28, '#3f9bff'],
-  [33, '#b9d4f0'],
-  [37, '#ffb066'],
-  [42, '#ff7a33'],
+  [28, '#2b8cff'],
+  [33, '#7fb0ec'],
+  [37, '#ff9a3d'],
+  [42, '#ff6a1f'],
   [50, '#d62d20'],
 ]
 
