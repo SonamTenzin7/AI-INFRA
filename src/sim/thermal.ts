@@ -40,6 +40,19 @@ export const DYN = {
   throttleMin: 0.2,
   throttleTauS: 1,
   shutdownPowerFrac: 0.03,
+  /** CPU package + cold plate heat capacity per CPU, J/K */
+  cpuHeatCapJK: 400,
+  /** CPU cold-plate resistance at the reference flow, K/W */
+  cpuRthKW: 0.05,
+  cpuRefLpm: 1.0,
+  /** CDU expansion tank working volume, L (part of the loop inventory) */
+  tankL: 60,
+  tankStartLevel: 0.7,
+  tankLowLevel: 0.3,
+  /** low-low level: CDU stops its pumps to protect them from running dry */
+  tankTripLevel: 0.1,
+  /** water on the leak-detection rope under the rack needed to alarm, L */
+  leakDetectL: 0.5,
 }
 
 const WATER = FLUIDS.water
@@ -63,6 +76,11 @@ export interface GpuGroup {
   unpowered: boolean
   /** GPU power limited by the PSUs on a single feed */
   capped: boolean
+  cpus: number
+  /** nominal per-CPU power at 100 % load, W */
+  cpuW: number
+  cpuC: number
+  cpuPlateLpm: number
 }
 
 /** What the electrical model supplies to one row (see power.ts). */
@@ -97,6 +115,24 @@ export interface RowDyn {
   /** row liquid heat at 100 % IT load, kW (fixed flow-balancing basis) */
   liquidKw100: number
   groups: GpuGroup[]
+  /** coolant inventory in the loop, L */
+  inventoryL: number
+  /** coolant lost through a leak so far, L */
+  leakedL: number
+  leakRackId: string | null
+  leakDetected: boolean
+  /** CDU stopped its pumps on low-low expansion-tank level */
+  lowLevelTrip: boolean
+}
+
+/** Expansion-tank level, 0–1. */
+export function tankLevel(r: Pick<RowDyn, 'inventoryL'>) {
+  return Math.min(1, Math.max(0, (r.inventoryL - (DYN.loopVolumeL - DYN.tankL)) / DYN.tankL))
+}
+
+function cpuRth(plateLpm: number) {
+  if (plateLpm <= 1e-6) return DYN.rthMaxKW
+  return Math.min(DYN.cpuRthKW * Math.pow(plateLpm / DYN.cpuRefLpm, -0.8), DYN.rthMaxKW)
 }
 
 export interface SimEvent {
@@ -148,6 +184,10 @@ export function initSim(p: CoolingParams): SimState {
         plateLpm: 0,
         unpowered: false,
         capped: false,
+        cpus: sys.cpus,
+        cpuW: sys.cpuTdpW.w,
+        cpuC: 0,
+        cpuPlateLpm: 0,
       })
     }
     const liquidKw100 = racks.reduce(
@@ -174,11 +214,18 @@ export function initSim(p: CoolingParams): SimState {
       fwsOutC: r.fws.tOut,
       liquidKw100,
       groups,
+      inventoryL: DYN.loopVolumeL - (1 - DYN.tankStartLevel) * DYN.tankL,
+      leakedL: 0,
+      leakRackId: null,
+      leakDetected: false,
+      lowLevelTrip: false,
     }
     // GPU case temperatures at equilibrium
     for (const g of row.groups) {
       g.plateLpm = row.flowLpm * (g.nominalW / 1000 / liquidKw100)
       g.caseC = (row.tS + row.tR) / 2 + g.powerW * rthFor(g.plateLpm)
+      g.cpuPlateLpm = row.flowLpm * (g.cpuW / 1000 / liquidKw100)
+      g.cpuC = (row.tS + row.tR) / 2 + ((g.cpuW * p.itLoadPct) / 100) * cpuRth(g.cpuPlateLpm)
     }
     return row
   })
@@ -200,15 +247,35 @@ export function stepSim(s: SimState, p: CoolingParams, dt = DYN.stepS, supply?: 
   for (const r of s.rows) {
     const tag = `Row ${r.key}`
     const sup = supply?.[r.key]
+    /* ── coolant inventory: leak, detection rope, expansion tank level ── */
+    const leakHere = p.leakRackId && racksOfRow(r.key).includes(p.leakRackId) ? p.leakRackId : null
+    if (leakHere !== r.leakRackId) {
+      r.leakRackId = leakHere
+      if (!leakHere && r.leakedL > 0) log(s, 'info', `${tag}: leak isolated`)
+    }
+    if (leakHere && r.inventoryL > 0) {
+      const dV = Math.min(r.inventoryL, (p.leakLpm / 60) * dt)
+      r.inventoryL -= dV
+      r.leakedL += dV
+    }
+    if (!r.leakDetected && r.leakedL >= DYN.leakDetectL) {
+      r.leakDetected = true
+      log(s, 'critical', `${tag}: LEAK DETECTED by the rope sensor under rack ${leakHere?.slice(3) ?? '?'}`)
+    }
+    const lvl = tankLevel(r)
+    if (!r.lowLevelTrip && lvl <= DYN.tankTripLevel) {
+      r.lowLevelTrip = true
+      log(s, 'critical', `${tag}: CDU expansion tank low-low level. Pumps stopped to protect them`)
+    }
     /* ── pumps: availability (mechanical + electrical), duty/standby failover ── */
     const [A, B] = r.pumps
     r.pumps.forEach((pump, i) => {
       const powered = sup ? sup.pumps[i] : true
-      const avail = p.pumpAvail[i] && powered
+      const avail = p.pumpAvail[i] && powered && !r.lowLevelTrip
       if (pump.available !== avail) {
         pump.available = avail
         const n = i === 0 ? 'A' : 'B'
-        log(s, avail ? 'info' : 'warning', `${tag}: pump ${n} ${avail ? 'restored' : !powered ? 'lost power' : 'tripped'}`)
+        log(s, avail ? 'info' : 'warning', `${tag}: pump ${n} ${avail ? 'restored' : r.lowLevelTrip ? 'stopped (low tank level)' : !powered ? 'lost power' : 'tripped'}`)
       }
     })
     if (!A.available) A.running = false
@@ -277,7 +344,13 @@ export function stepSim(s: SimState, p: CoolingParams, dt = DYN.stepS, supply?: 
         log(s, 'critical', `${name}: thermal shutdown at ${g.caseC.toFixed(1)} °C. Jobs lost; GPUs need a reset`)
       }
       qLiquid += (g.gpus * qToFluidW) / 1000
-      if (!g.unpowered) qLiquid += (g.servers * g.otherW * load) / 1000
+      // CPUs: own lumped node on their cold plates
+      g.cpuPlateLpm = r.flowLpm * (g.cpuW / 1000 / r.liquidKw100)
+      const cpuP = g.unpowered ? 0 : g.cpuW * load
+      const qCpuW = (g.cpuC - tFluid) / cpuRth(g.cpuPlateLpm)
+      g.cpuC += ((cpuP - qCpuW) / DYN.cpuHeatCapJK) * dt
+      qLiquid += (g.servers * g.cpus * qCpuW) / 1000
+      if (!g.unpowered) qLiquid += (g.servers * (g.otherW - g.cpus * g.cpuW) * load) / 1000
     }
     r.qLiquidKw = qLiquid
 
@@ -302,6 +375,23 @@ export function stepSim(s: SimState, p: CoolingParams, dt = DYN.stepS, supply?: 
     r.tR += dR * dt
   }
   s.t += dt
+}
+
+const ROW_RACKS: Record<string, string[]> = {}
+function racksOfRow(key: string) {
+  return (ROW_RACKS[key] ??= RACKS.filter((k) => `${k.pod}${k.row}` === key).map((k) => k.id))
+}
+
+/** Operator: refill the loop to its normal level and clear leak / low-level latches. */
+export function refillLoops(s: SimState) {
+  for (const r of s.rows) {
+    const was = r.leakedL > 0 || r.lowLevelTrip
+    r.inventoryL = DYN.loopVolumeL - (1 - DYN.tankStartLevel) * DYN.tankL
+    r.leakedL = 0
+    r.leakDetected = false
+    r.lowLevelTrip = false
+    if (was) log(s, 'info', `Row ${r.key}: loop topped up, leak alarms reset`)
+  }
 }
 
 /** Clear latched GPU shutdowns (operator reset). */

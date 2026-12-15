@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { FLUIDS, type Fluid } from '../sim/coolant'
 import { ASSUME } from '../sim/cooling'
 import { fmt } from '../sim/probe'
@@ -5,6 +6,9 @@ import { useCooling } from '../sim/useCooling'
 import { TEMP_GRADIENT_CSS } from '../scene/flow'
 import { useAppStore } from '../store/useAppStore'
 import { SimControls } from './SimControls'
+import { RACKS } from '../data/layout'
+import { useSim } from '../sim/engine'
+import { DYN, tankLevel } from '../sim/thermal'
 
 export function CoolingPanel() {
   const s = useCooling()
@@ -68,6 +72,8 @@ export function CoolingPanel() {
         </p>
         <p className="text-[10px] text-slate-500">Applies to all four CDUs. Pump A is duty and pump B is standby; B starts automatically if A fails.</p>
       </section>
+
+      <LeakTest />
 
       <section className="flex flex-col gap-1.5">
         <h3 className="panel-h">Loops · live</h3>
@@ -151,5 +157,55 @@ function Slider(props: { label: string; unit: string; min: number; max: number; 
         {props.value} {props.unit}
       </span>
     </label>
+  )
+}
+
+/** Leak injection: coolant escapes at a rack; the rope sensor alarms; the CDU tank drains until low-low level stops the pumps. */
+function LeakTest() {
+  const p = useAppStore((s) => s.cooling)
+  const set = useAppStore((s) => s.setCooling)
+  const rows = useSim((s) => s.snap.rows)
+  const repair = useSim((s) => s.repairLeak)
+  const [target, setTarget] = useState('P1-A03')
+  const leaking = p.leakRackId !== null
+  const r = rows.find((x) => p.leakRackId && RACKS.some((k) => k.id === p.leakRackId && `${k.pod}${k.row}` === x.key))
+  const dirty = rows.some((x) => x.leakedL > 0 || x.lowLevelTrip)
+  return (
+    <section className="flex flex-col gap-1.5">
+      <h3 className="panel-h">Leak test</h3>
+      <div className="flex items-center gap-1.5">
+        <select value={leaking ? p.leakRackId! : target} disabled={leaking} onChange={(e) => setTarget(e.target.value)} className="flex-1 rounded border border-white/10 bg-slate-900 px-1 py-0.5">
+          {RACKS.map((k) => (
+            <option key={k.id} value={k.id}>
+              Rack {k.id}
+            </option>
+          ))}
+        </select>
+        <select value={p.leakLpm} onChange={(e) => set({ leakLpm: +e.target.value })} className="w-24 rounded border border-white/10 bg-slate-900 px-1 py-0.5">
+          {[0.5, 2, 5, 20].map((v) => (
+            <option key={v} value={v}>
+              {v} L/min
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <button className={`btn ${leaking ? 'border-red-400/50 bg-red-500/15 text-red-200' : ''}`} onClick={() => set({ leakRackId: leaking ? null : target })}>
+          {leaking ? 'Isolate leak' : 'Start leak'}
+        </button>
+        <button className="btn" disabled={!dirty} onClick={repair}>
+          Repair &amp; top up loops
+        </button>
+      </div>
+      {r && (
+        <p className="text-[11px] text-slate-300">
+          Row {r.key}: {r.leakedL.toFixed(1)} L lost · expansion tank {(tankLevel(r) * 100).toFixed(0)} % · {r.leakDetected ? 'rope sensor ALARM' : 'not yet detected'}
+          {r.lowLevelTrip ? ' · pumps stopped (low-low)' : ''}
+        </p>
+      )}
+      <p className="text-[10px] text-slate-500">
+        Assumed: {DYN.tankL} L expansion tank starting at {DYN.tankStartLevel * 100} %, low alarm at {DYN.tankLowLevel * 100} %, pump trip at {DYN.tankTripLevel * 100} %, rope sensor alarms after {DYN.leakDetectL} L. Isolating stops the leak; repair refills the loop and clears the latches.
+      </p>
+    </section>
   )
 }

@@ -57,6 +57,10 @@ export interface CoolingParams {
   gpuThrottleC: number
   /** GPU case temperature that triggers a protective shutdown (educational assumption) */
   gpuShutdownC: number
+  /** rack with a coolant leak (fault injection), or null */
+  leakRackId: string | null
+  /** leak rate, L/min */
+  leakLpm: number
 }
 
 export const DEFAULT_COOLING: CoolingParams = {
@@ -70,6 +74,8 @@ export const DEFAULT_COOLING: CoolingParams = {
   pumpAvail: [true, true],
   runBoth: false,
   cduCapacityKw: 1000,
+  leakRackId: null,
+  leakLpm: 2,
 }
 
 export type LoopStatus = 'ok' | 'over-capacity' | 'setpoint-lost' | 'no-flow'

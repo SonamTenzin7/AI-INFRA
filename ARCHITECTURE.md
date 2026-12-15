@@ -107,6 +107,13 @@ Hall (orbit or walk)
 
 **PUE:** `(P_IT + P_cooling + P_losses) / P_IT`.
 
+**Alarms (Stage 6, `src/sim/alarms.ts`):** every 0.25 s of simulated time the model evaluates conditions against user thresholds, after ISA-18.2 practice:
+- **Conditions:** GPU and CPU temperature, flow below what the design ΔT needs, setpoint not held, CDU utilisation, pump failure (warning with a running standby, critical without), leak rope sensor, expansion-tank low and low-low levels, rack power vs rating, UPS on battery/bypass/off, generator failed, busway loading or trip, single feed, and power-capped GPUs.
+- **States and handling:** a 2 s on-delay before raising; active-unacknowledged → acknowledged → cleared, and a condition that clears unacknowledged stays listed until acknowledged; escalation re-annunciates; the history keeps the last 100.
+- **Physics added for it:**
+  - CPU lumped nodes (350 W per CPU from Intel ARK, cold-plate R ∝ V̇^-0.8).
+  - Loop inventory with a 60 L expansion tank. A leak drains it, the rope sensor alarms after 0.5 L, and at low-low level the CDU stops its pumps.
+
 ## 6. Development roadmap
 
 | Stage | Scope | Status |
@@ -116,7 +123,7 @@ Hall (orbit or walk)
 | 3 | Liquid-cooling architecture: CDUs you can open (HX, N+1 pumps, filter, tank, valve), flow-shaded TCS/FWS loops with chevrons that move at the computed velocity and colour by temperature, pipe probes, steady-state loop model and controls | **Built** |
 | 4 | Transient thermal solver (lumped capacitance, 50 ms fixed step, 1×/10×/60×), pump spin-down and 5 s failover, PI-controlled FWS valve, GPU throttling and latched shutdown, live 3D/probes/panels, event log and live charts | **Built** |
 | 5 | Power chain model + scene (utility → GPU), UPS events | **Built** |
-| 6 | Dashboard, Recharts time series, alerts with warning/critical levels, rack configurator | Planned |
+| 6 | Dashboard (KPI tiles, 6 live charts, per-row table, rack power map), alarm system (on-delay, ack, escalation, history, configurable thresholds, 3D beacons), CPU thermal nodes, coolant leak + expansion-tank model, rack configurator | **Built** |
 | 7 | Fault lab (10 faults) with diagnosis and recovery | Planned |
 | 8 | 12 curriculum modules, gated exercises, knowledge checks | Planned |
 | 9 | Facility design challenge + engineering report export | Planned |

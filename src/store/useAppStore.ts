@@ -4,9 +4,11 @@ import { HALL_SHOT, RACK_BY_ID, ROW_ENDS, shotForCdu, shotForItem, shotForRack, 
 import { DEFAULT_COOLING, type CoolingParams } from '../sim/cooling'
 import type { Probe } from '../sim/probe'
 import { DEFAULT_ELEC, type ElecParams } from '../sim/power'
+import { DEFAULT_ALARM_CFG, type AlarmCfg } from '../sim/alarms'
 
 export type CameraMode = 'orbit' | 'walk'
 export type LeftTab = 'explore' | 'cooling' | 'power'
+export type DashTab = 'overview' | 'rows' | 'racks' | 'alarms'
 
 export interface Bookmark {
   key: string
@@ -33,7 +35,10 @@ interface AppState {
 
   cooling: CoolingParams
   elec: ElecParams
+  alarmCfg: AlarmCfg
   leftTab: LeftTab
+  dashOpen: boolean
+  dashTab: DashTab
 
   hover: string | null
   shot: (CameraShot & { n: number }) | null
@@ -58,6 +63,10 @@ interface AppState {
   setElec: (p: Partial<ElecParams>) => void
   resetElec: () => void
   setLeftTab: (t: LeftTab) => void
+  setAlarmCfg: (p: Partial<AlarmCfg>) => void
+  resetAlarmCfg: () => void
+  openDash: (tab?: DashTab | null) => void
+  closeDash: () => void
   back: () => void
   resetView: () => void
   toggleBookmark: (b: Bookmark) => void
@@ -82,6 +91,9 @@ export const useAppStore = create<AppState>()(
       cduOpen: false,
       cooling: DEFAULT_COOLING,
       elec: DEFAULT_ELEC,
+      alarmCfg: DEFAULT_ALARM_CFG,
+      dashOpen: false,
+      dashTab: 'overview',
       leftTab: 'explore',
       hover: null,
       shot: null,
@@ -184,6 +196,10 @@ export const useAppStore = create<AppState>()(
       resetCooling: () => set({ cooling: DEFAULT_COOLING }),
       setElec: (p) => set((s) => ({ elec: { ...s.elec, ...p } })),
       resetElec: () => set({ elec: DEFAULT_ELEC }),
+      setAlarmCfg: (p) => set((s) => ({ alarmCfg: { ...s.alarmCfg, ...p } })),
+      resetAlarmCfg: () => set({ alarmCfg: DEFAULT_ALARM_CFG }),
+      openDash: (tab = null) => set((s) => ({ dashOpen: true, dashTab: tab ?? s.dashTab })),
+      closeDash: () => set({ dashOpen: false }),
       setLeftTab: (leftTab) => set({ leftTab }),
 
       back: () => {
@@ -226,9 +242,9 @@ export const useAppStore = create<AppState>()(
       // merge persisted cooling params over defaults so new fields get default values
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<AppState>
-        return { ...current, ...p, cooling: { ...DEFAULT_COOLING, ...(p.cooling ?? {}) }, elec: { ...DEFAULT_ELEC, ...(p.elec ?? {}) } }
+        return { ...current, ...p, cooling: { ...DEFAULT_COOLING, ...(p.cooling ?? {}) }, elec: { ...DEFAULT_ELEC, ...(p.elec ?? {}) }, alarmCfg: { ...DEFAULT_ALARM_CFG, ...(p.alarmCfg ?? {}) } }
       },
-      partialize: (s) => ({ bookmarks: s.bookmarks, showLabels: s.showLabels, cooling: s.cooling, elec: s.elec }),
+      partialize: (s) => ({ bookmarks: s.bookmarks, showLabels: s.showLabels, cooling: s.cooling, elec: s.elec, alarmCfg: s.alarmCfg, dashOpen: s.dashOpen }),
     },
   ),
 )

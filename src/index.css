@@ -16,3 +16,8 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-thumb { background: #2a3038; border-radius: 4px; }
+
+/* unacknowledged alarms pulse (respects reduced-motion) */
+@keyframes alarm-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(248 113 113 / 0); } 50% { box-shadow: 0 0 0 3px rgb(248 113 113 / 0.35); } }
+.alarm-flash { animation: alarm-pulse 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .alarm-flash { animation: none; } }

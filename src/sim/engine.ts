@@ -5,6 +5,8 @@ import { ASSUME, cduDesign, computeCooling, operatingPoint, pumpCurve, type Cool
 import { DYN, initSim, resetGpus, stepSim, type RowDyn, type SimEvent, type SimState } from './thermal'
 import { FLUIDS } from './coolant'
 import { initPower, resetBreakers, stepPower, type PowerState } from './power'
+import { ackAlarm, ackAll, conditions, gpuUtilPct, newAlarmState, updateAlarms, type Alarm, type AlarmState } from './alarms'
+import { refillLoops } from './thermal'
 
 export interface Sample {
   t: number
@@ -24,11 +26,27 @@ export interface PowerSample {
   it: number
 }
 
+/** Site-level sample for the dashboard charts. */
+export interface SiteSample {
+  t: number
+  gpuMax: number
+  cpuMax: number
+  tSup: number
+  tRet: number
+  flow: number
+  itKw: number
+  facKw: number
+  pue: number | null
+  util: number
+  cduMax: number
+}
+
 export interface Snapshot {
   t: number
   rows: RowDyn[]
   events: SimEvent[]
   power: PowerState
+  alarms: { active: Alarm[]; history: Alarm[] }
 }
 
 interface SimUi {
@@ -37,11 +55,15 @@ interface SimUi {
   snap: Snapshot
   history: Record<string, Sample[]>
   powerHistory: PowerSample[]
+  siteHistory: SiteSample[]
   setRunning: (v: boolean) => void
   setSpeed: (v: number) => void
   settle: () => void
   resetGpus: () => void
   resetBreakers: () => void
+  ack: (id: string) => void
+  ackAll: () => void
+  repairLeak: () => void
 }
 
 const HISTORY_MAX = 900
@@ -52,6 +74,9 @@ let power: PowerState = initPower()
 stepPower(power, sim, useAppStore.getState().cooling, useAppStore.getState().elec, 0)
 let history: Record<string, Sample[]> = {}
 let powerHistory: PowerSample[] = []
+let siteHistory: SiteSample[] = []
+let alarms: AlarmState = newAlarmState()
+let lastAlarmT = -Infinity
 let lastSampleT = -Infinity
 
 function clone(s: SimState): Snapshot {
@@ -60,6 +85,7 @@ function clone(s: SimState): Snapshot {
     rows: s.rows.map((r) => ({ ...r, pumps: [{ ...r.pumps[0] }, { ...r.pumps[1] }], groups: r.groups.map((g) => ({ ...g })) })),
     events: s.events.slice(-60),
     power: structuredClone(power),
+    alarms: { active: alarms.active.map((a) => ({ ...a })), history: alarms.history.slice(0, 50) },
   }
 }
 
@@ -67,6 +93,7 @@ function clone(s: SimState): Snapshot {
 const publishHistory = () => ({
   history: Object.fromEntries(Object.entries(history).map(([k, v]) => [k, v.slice()])),
   powerHistory: powerHistory.slice(),
+  siteHistory: siteHistory.slice(),
 })
 
 function sample() {
@@ -85,6 +112,23 @@ function sample() {
   const [a, b] = power.sides
   powerHistory.push({ t: sim.t, upsA: a.upsOutKw, upsB: b.upsOutKw, socA: a.soc * 100, socB: b.soc * 100, it: power.totals.itKw })
   if (powerHistory.length > HISTORY_MAX) powerHistory.splice(0, powerHistory.length - HISTORY_MAX)
+  const cp = useAppStore.getState().cooling
+  const flow = sim.rows.reduce((x, r) => x + r.flowLpm, 0)
+  const groups = sim.rows.flatMap((r) => r.groups)
+  siteHistory.push({
+    t: sim.t,
+    gpuMax: Math.max(...groups.map((g) => g.caseC)),
+    cpuMax: Math.max(...groups.map((g) => g.cpuC)),
+    tSup: flow > 0 ? sim.rows.reduce((x, r) => x + r.tS * r.flowLpm, 0) / flow : sim.rows.reduce((x, r) => x + r.tS, 0) / sim.rows.length,
+    tRet: flow > 0 ? sim.rows.reduce((x, r) => x + r.tR * r.flowLpm, 0) / flow : sim.rows.reduce((x, r) => x + r.tR, 0) / sim.rows.length,
+    flow,
+    itKw: power.totals.itKw,
+    facKw: power.totals.facilityKw,
+    pue: power.totals.pue,
+    util: gpuUtilPct(sim),
+    cduMax: Math.max(...sim.rows.map((r) => (r.qLiquidKw / cp.cduCapacityKw) * 100)),
+  })
+  if (siteHistory.length > HISTORY_MAX) siteHistory.splice(0, siteHistory.length - HISTORY_MAX)
   lastSampleT = sim.t
 }
 
@@ -94,6 +138,7 @@ export const useSim = create<SimUi>()((set, get) => ({
   snap: clone(sim),
   history: {},
   powerHistory: [],
+  siteHistory: [],
   setRunning: (running) => set({ running }),
   setSpeed: (speed) => set({ speed }),
   settle: () => {
@@ -103,6 +148,9 @@ export const useSim = create<SimUi>()((set, get) => ({
     stepPower(power, sim, cooling, elec, 0)
     history = {}
     powerHistory = []
+    siteHistory = []
+    alarms = newAlarmState()
+    lastAlarmT = -Infinity
     lastSampleT = -Infinity
     sample()
     set({ snap: clone(sim), ...publishHistory() })
@@ -114,6 +162,19 @@ export const useSim = create<SimUi>()((set, get) => ({
   },
   resetBreakers: () => {
     resetBreakers(power, sim)
+    set({ snap: clone(sim) })
+  },
+  ack: (id) => {
+    ackAlarm(alarms, id, sim.t)
+    set({ snap: clone(sim) })
+  },
+  ackAll: () => {
+    ackAll(alarms, sim.t)
+    set({ snap: clone(sim) })
+  },
+  repairLeak: () => {
+    useAppStore.getState().setCooling({ leakRackId: null })
+    refillLoops(sim)
     set({ snap: clone(sim) })
   },
 }))
@@ -133,6 +194,11 @@ export function startEngine() {
     for (let i = 0; i < steps; i++) {
       stepPower(power, sim, p, elec, DYN.stepS)
       stepSim(sim, p, DYN.stepS, power.supply)
+      if (sim.t - lastAlarmT >= 0.25) {
+        const { alarmCfg } = useAppStore.getState()
+        updateAlarms(alarms, conditions(sim, power, p, elec, alarmCfg), sim.t, alarmCfg, sim.events)
+        lastAlarmT = sim.t
+      }
       if (sim.t - lastSampleT >= Math.max(1, ui.speed / 10)) sample()
     }
     if (++tick % 2 === 0) useSim.setState({ snap: clone(sim), ...publishHistory() })

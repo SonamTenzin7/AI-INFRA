@@ -4,6 +4,8 @@ import { Inspector } from './ui/Inspector'
 import { LeftPanel } from './ui/LeftPanel'
 import { TopBar } from './ui/TopBar'
 import { WalkOverlay } from './ui/WalkOverlay'
+import { Dashboard } from './ui/Dashboard'
+import { AlarmBanner } from './ui/Annunciator'
 
 export default function App() {
   return (
@@ -14,6 +16,8 @@ export default function App() {
       <TopBar />
       <LeftPanel />
       <Inspector />
+      <Dashboard />
+      <AlarmBanner />
       <WalkOverlay />
       <HoverTip />
     </div>

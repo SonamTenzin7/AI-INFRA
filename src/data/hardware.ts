@@ -97,6 +97,9 @@ export interface SystemModel {
   /** Per-GPU power used by the cold-plate model (W). */
   gpuTdpW: SpecValue & { w: number }
   psuCount: number
+  cpus: number
+  /** Per-CPU power used by the CPU cold-plate model (W). */
+  cpuTdpW: SpecValue & { w: number }
   /** PSU arrangement used by the electrical model (OEM DLC server, not DGX). */
   psu: SpecValue & { ratingW: number; perFeed: number }
   accent: string
@@ -113,6 +116,8 @@ export const SYSTEMS: Record<'hgx-b200' | 'hgx-b300', SystemModel> = {
     liquidFraction: { f: 0.8, value: '80 %', status: 'assumption', source: SIM + ' (cold-plate DLC typically captures ~70–90 %)' },
     gpuTdpW: { w: 1000, value: '1,000 W', status: 'reported', source: 'HGX B200 max GPU TDP as publicly reported; configurable by OEM — verify for your system' },
     psuCount: 4,
+    cpus: 2,
+    cpuTdpW: { w: 350, value: '350 W', status: 'reported', source: 'Intel Xeon Platinum 8570 (DGX B200 reference CPU) TDP, Intel ARK. OEM DLC servers may use other CPUs; verify' },
     psu: {
       ratingW: 6600,
       perFeed: 2,
@@ -132,6 +137,8 @@ export const SYSTEMS: Record<'hgx-b200' | 'hgx-b300', SystemModel> = {
     liquidFraction: { f: 0.8, value: '80 %', status: 'assumption', source: SIM + ' (cold-plate DLC typically captures ~70–90 %)' },
     gpuTdpW: { w: 1100, value: '1,100 W', status: 'reported', source: 'HGX B300 GPU TDP as publicly reported; configurable by OEM — verify for your system' },
     psuCount: 4,
+    cpus: 2,
+    cpuTdpW: { w: 350, value: '350 W', status: 'reported', source: 'Intel Xeon 6776P (DGX B300 reference CPU) TDP, Intel ARK. OEM DLC servers may use other CPUs; verify' },
     psu: {
       ratingW: 6600,
       perFeed: 2,

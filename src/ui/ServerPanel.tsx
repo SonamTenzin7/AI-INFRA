@@ -1,6 +1,8 @@
 import { SYSTEMS } from '../data/hardware'
 import type { RackDef, RackItem } from '../data/layout'
 import { useAppStore } from '../store/useAppStore'
+import { useSim } from '../sim/engine'
+import { serverKw } from '../sim/power'
 
 const PARTS: [string, string][] = [
   ['gpu-module', 'GPU SXM modules ×8'],
@@ -26,6 +28,8 @@ export function ServerPanel({ rack, item }: { rack: RackDef; item: RackItem }) {
   const key = useAppStore((s) => s.inspectKey)
   const sys = SYSTEMS[item.type as 'hgx-b200' | 'hgx-b300']
   const ctx = `${rack.label} · U${item.u} · ${sys.gpu} server`
+  const g = useSim((s) => s.snap.rows.find((r) => r.key === `${rack.pod}${rack.row}`)?.groups.find((x) => x.type === item.type))
+  const load = useAppStore((s) => s.cooling.itLoadPct)
 
   return (
     <div className="panel p-4 text-xs">
@@ -50,6 +54,14 @@ export function ServerPanel({ rack, item }: { rack: RackDef; item: RackItem }) {
         <Stat label="Budget power" value={sys.maxPowerKw.value} />
         <Stat label="Form factor" value={`${sys.rackUnits}U`} />
       </div>
+      {g && (
+        <div className="mt-2 grid grid-cols-4 gap-2">
+          <Stat label="GPU case · live" value={`${g.caseC.toFixed(1)} °C`} />
+          <Stat label="CPU · live" value={`${g.cpuC.toFixed(1)} °C`} />
+          <Stat label="GPU clocks" value={g.unpowered ? 'no power' : g.shutdown ? 'shut down' : g.capped ? 'power-capped' : `${(g.throttle * 100).toFixed(0)} %`} />
+          <Stat label="Input power" value={`${serverKw(item.type as 'hgx-b200' | 'hgx-b300', load, g.powerW, g.unpowered).toFixed(1)} kW`} />
+        </div>
+      )}
       <h4 className="panel-h mt-3 mb-1">Components {open ? '· click in 3D or below' : '· open the chassis to explore'}</h4>
       <div className="flex flex-wrap gap-1">
         {PARTS.map(([k, l]) => (

@@ -1,5 +1,6 @@
 import { RACK_BY_ID } from '../data/layout'
 import { useAppStore } from '../store/useAppStore'
+import { Annunciator } from './Annunciator'
 
 export function TopBar() {
   const rackId = useAppStore((s) => s.selectedRackId)
@@ -46,6 +47,8 @@ export function TopBar() {
         ))}
       </nav>
       <div className="ml-auto flex items-center gap-1.5">
+        <Annunciator />
+        <div className="mx-2 h-5 w-px bg-white/10" />
         <span className="panel-h mr-1">Camera</span>
         <button className={`btn ${mode === 'orbit' ? 'btn-on' : ''}`} onClick={() => setMode('orbit')}>
           Orbit
