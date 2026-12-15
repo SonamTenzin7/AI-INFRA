@@ -102,7 +102,7 @@ export function Overhead() {
                   label={`Busway ${side} · ${ctx}`}
                   onPick={() => inspect('busway', `${ctx} · side ${side}`, { kind: 'pwr', equip: 'busway', side, row: r.key })}
                 >
-                  <Box p={[(x0 + xEnd) / 2, y, zb]} s={[xEnd - x0, 0.1, 0.14]} m={m} />
+                  <Box p={[(x0 + xEnd) / 2, y, zb]} s={[xEnd - x0, 0.14, 0.18]} m={m} />
                   {racks.map((k) => {
                     const [px, , pz] = rackLocalToWorld(k, [side === 'A' ? -0.262 : 0.262, 0, -0.5]).toArray()
                     const top = RACK_H + 0.05
@@ -119,9 +119,9 @@ export function Overhead() {
             })}
             {/* fibre tray */}
             <Pickable label="Fibre tray (compute fabric)" onPick={() => inspect('fiber-tray')}>
-              <Box p={[(x0 + NET_X) / 2, 2.6, r.z + r.f * 0.3]} s={[NET_X - x0 + 0.6, 0.015, 0.3]} m={M.tray} />
-              <Box p={[(x0 + NET_X) / 2, 2.64, r.z + r.f * 0.3 + 0.15]} s={[NET_X - x0 + 0.6, 0.08, 0.01]} m={M.tray} />
-              <Box p={[(x0 + NET_X) / 2, 2.64, r.z + r.f * 0.3 - 0.15]} s={[NET_X - x0 + 0.6, 0.08, 0.01]} m={M.tray} />
+              <Box p={[(x0 + NET_X) / 2, 2.6, r.z + r.f * 0.3]} s={[NET_X - x0 + 0.6, 0.025, 0.3]} m={M.tray} />
+              <Box p={[(x0 + NET_X) / 2, 2.65, r.z + r.f * 0.3 + 0.15]} s={[NET_X - x0 + 0.6, 0.1, 0.02]} m={M.tray} />
+              <Box p={[(x0 + NET_X) / 2, 2.65, r.z + r.f * 0.3 - 0.15]} s={[NET_X - x0 + 0.6, 0.1, 0.02]} m={M.tray} />
             </Pickable>
           </group>
         )
@@ -158,7 +158,7 @@ export function Overhead() {
       {/* busway collectors from the A / B output PDUs */}
       {BUS.map(({ side, y, xEnd }) => (
         <Pickable key={side} label={`Busway feeder ${side} from PDU-${side}`} onPick={() => inspect('rpp', `Side ${side}`, { kind: 'pwr', equip: 'rpp', side })}>
-          <Box p={[xEnd, y, -1.15]} s={[0.16, 0.1, 11.5]} m={M.busway} />
+          <Box p={[xEnd, y, -1.15]} s={[0.2, 0.14, 11.5]} m={M.busway} />
           <Box p={[xEnd, (y + 1.9) / 2, -6.9]} s={[0.16, y - 1.9, 0.16]} m={M.busway} />
         </Pickable>
       ))}

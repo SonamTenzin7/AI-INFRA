@@ -23,7 +23,7 @@ export function pwrLamp(key: string) {
 export function busMat(key: string) {
   let m = buses.get(key)
   if (!m) {
-    m = new THREE.MeshStandardMaterial({ color: '#8d939b', roughness: 0.4, metalness: 0.7, emissive: '#ff9a1f', emissiveIntensity: 0.1 })
+    m = new THREE.MeshStandardMaterial({ color: '#7c5cd6', roughness: 0.45, metalness: 0.3, emissive: '#b9a6ff', emissiveIntensity: 0.1 })
     buses.set(key, m)
   }
   return m
@@ -55,7 +55,7 @@ export function PowerSync() {
           m.emissiveIntensity = 0.9
         } else {
           const f = b.live ? Math.min(1.3, b.amps / rating) : 0
-          m.emissive.set(f > 1 ? '#ff3b1f' : '#ff9a1f')
+          m.emissive.set(f > 1 ? '#ff3b1f' : '#b9a6ff')
           m.emissiveIntensity = b.live ? 0.06 + 0.5 * f * f : 0
         }
         set(`pdu:${row}:${S}`, b.tripped ? 'crit' : b.live ? 'ok' : 'off')
