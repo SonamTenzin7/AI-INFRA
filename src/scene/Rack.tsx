@@ -4,6 +4,7 @@ import type * as THREE from 'three'
 import { RACK_D, RACK_H, RACK_UNITS, RACK_W, U, U_BASE, itemCenterY, type RackDef } from '../data/layout'
 import { useAppStore } from '../store/useAppStore'
 import { M } from './materials'
+import { pwrLamp } from './PowerSync'
 import { Pickable } from './Pickable'
 import { Box, Pipe, damp } from './prims'
 import { flowMat } from './flow'
@@ -39,7 +40,6 @@ export function Rack({ rack }: { rack: RackDef }) {
   const inspect = useAppStore((s) => s.inspect)
   const pulledId = useAppStore((s) => (s.selectedRackId === rack.id ? s.pulledItemId : null))
   const rk = rowKeyOf(rack)
-  const pickRackPart = (key: string) => (selected ? inspect(key, `Rack ${rack.label}`) : selectRack(rack.id))
   const pickProbe = (key: string, probe: Probe) => (selected ? inspect(key, `Rack ${rack.label}`, probe) : selectRack(rack.id))
   const hw = RACK_W / 2
   const hd = RACK_D / 2
@@ -95,17 +95,21 @@ export function Rack({ rack }: { rack: RackDef }) {
             </group>
           )
         })}
-      <Pickable label="Rack PDUs A / B" onPick={() => pickRackPart('rack-pdu')}>
-        {[-1, 1].map((sx) => (
-          <group key={sx}>
+      {([-1, 1] as const).map((sx) => {
+        const S = sx < 0 ? 'A' : 'B'
+        return (
+          <Pickable key={sx} label={`Rack PDU ${S} (feed ${S})`} onPick={() => pickProbe('rack-pdu', { kind: 'pwr', equip: 'rack-pdu', side: S, row: rk, rackId: rack.id })}>
             <Box p={[sx * 0.262, 1.15, -0.5]} s={[0.05, 1.9, 0.06]} m={M.psu} />
             {Array.from({ length: 12 }, (_, k) => (
               <Box key={k} p={[sx * 0.262, 0.35 + k * 0.14, -0.468]} s={[0.03, 0.05, 0.004]} m={M.port} deco />
             ))}
             <Box p={[sx * 0.262, 2.02, -0.468]} s={[0.03, 0.02, 0.004]} m={M.screen} deco />
-          </group>
-        ))}
-      </Pickable>
+            <Box p={[sx * 0.262, 2.07, -0.467]} s={[0.012, 0.012, 0.004]} m={pwrLamp(`pdu:${rk}:${S}`)} deco />
+            {/* whip up to the busway tap-off */}
+            <Box p={[sx * 0.262, RACK_H + 0.02, -0.5]} s={[0.02, 0.06, 0.02]} m={M.port} deco />
+          </Pickable>
+        )
+      })}
 
       
     </group>

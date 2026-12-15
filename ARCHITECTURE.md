@@ -45,7 +45,7 @@ src/
     useCooling.ts    memoised model shared by the scene and the UI
     thermal.ts       transient lumped-capacitance loop + GPU model (+ tests)
     engine.ts        real-time runner, history, live merge into the CoolingState shape
-    (Stage 5) power.ts     power-chain model (utility → PSU), UPS state machine
+    power.ts         2N power chain (utility → PSU): sources, ATS, UPS/battery state machines, busway breakers, losses, PUE (+ tests)
     (Stage 7) faults.ts    fault injection and propagation
   store/
     useAppStore.ts   camera mode, selection, rack/server interaction state, bookmarks
@@ -98,7 +98,12 @@ Hall (orbit or walk)
 
 **Transient (Stage 4):** each GPU, cold plate and coolant node has a lumped heat capacity `C·dT/dt = Σ Q_in − Σ Q_out`. The model is integrated with a fixed-step semi-implicit Euler solver at 20 Hz, separate from the render loop. This shows realistic time constants when a pump trips.
 
-**Power (Stage 5):** `P = √3·V_LL·I·PF` for three-phase circuits. The model tracks losses through the chain (transformer, UPS, PDU and PSU efficiencies are assumptions), a UPS battery runtime estimate, A/B feed redundancy, and PSU N+N load sharing.
+**Power (Stage 5, `src/sim/power.ts`):** a 2N topology with two independent sides. Each side runs utility (11 kV) → transformer (5 MVA) → LV board ← generator via ATS → UPS (1 MW modules, Li-ion battery) → output PDU → one busway per row → rack PDU → 2 of the server's 4 PSUs.
+- Every 50 ms step, the model calculates three-phase currents `I = P/(√3·V_LL·PF)`, busway `3·I²·R` loss and voltage drop, transformer `P0 + Pk·(S/Sr)²` loss, UPS loss from an efficiency-vs-load curve, PSU loss from the 80 PLUS Titanium minimums, and battery state of charge `dSOC/dt = −P_batt/E`.
+- Timed state machines run detect → generator start → ATS transfer → UPS walk-in → retransfer, plus the UPS overload/fault transfer to static bypass.
+- Busway breakers use an educational inverse-time curve `t = k/((I/In)²−1)`.
+- Coupling to the thermal model (one step per tick, power first): CDU pump A/B are fed from side A/B (from the UPS or the LV board, user choice). A row with no live feed shuts its servers down. A row on one feed caps GPU power to what two 6.6 kW PSUs can deliver.
+- `PUE = facility input / IT input`. Cooling-plant power is an assumption per kW of liquid and air heat.
 
 **PUE:** `(P_IT + P_cooling + P_losses) / P_IT`.
 
@@ -110,7 +115,7 @@ Hall (orbit or walk)
 | 2 | Racks, B200/B300 HGX servers, door → pull-out → open chassis → inspect, knowledge base, spec comparison, rack budget, bookmarks | **Built** |
 | 3 | Liquid-cooling architecture: CDUs you can open (HX, N+1 pumps, filter, tank, valve), flow-shaded TCS/FWS loops with chevrons that move at the computed velocity and colour by temperature, pipe probes, steady-state loop model and controls | **Built** |
 | 4 | Transient thermal solver (lumped capacitance, 50 ms fixed step, 1×/10×/60×), pump spin-down and 5 s failover, PI-controlled FWS valve, GPU throttling and latched shutdown, live 3D/probes/panels, event log and live charts | **Built** |
-| 5 | Power chain model + scene (utility → GPU), UPS events | Planned |
+| 5 | Power chain model + scene (utility → GPU), UPS events | **Built** |
 | 6 | Dashboard, Recharts time series, alerts with warning/critical levels, rack configurator | Planned |
 | 7 | Fault lab (10 faults) with diagnosis and recovery | Planned |
 | 8 | 12 curriculum modules, gated exercises, knowledge checks | Planned |

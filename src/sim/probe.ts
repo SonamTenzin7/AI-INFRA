@@ -7,6 +7,18 @@ export type Probe =
   | { kind: 'rack-sup' | 'rack-ret'; row: string; rackId: string }
   | { kind: 'srv-sup' | 'srv-ret' | 'gpu-plate'; row: string; rackId: string; itemId: string; gpu?: number }
   | { kind: 'main-fws' | 'main-fwr' }
+  | PowerProbe
+
+export type PowerEquip = 'utility' | 'tx' | 'lv' | 'gen' | 'ups' | 'battery' | 'rpp' | 'busway' | 'rack-pdu' | 'psu'
+/** A point in the electrical chain (read by PowerCard from the live power state). */
+export interface PowerProbe {
+  kind: 'pwr'
+  equip: PowerEquip
+  side?: 'A' | 'B'
+  row?: string
+  rackId?: string
+  itemId?: string
+}
 
 export interface Reading {
   title: string
@@ -25,6 +37,7 @@ const fmtDn = (m: number) => Math.round(m * 1000)
 
 /** Value of the stream at a probe location, from the steady-state model. */
 export function readProbe(s: CoolingState, p: Probe): Reading | null {
+  if (p.kind === 'pwr') return null
   const water = FLUIDS.water
   if (p.kind === 'main-fws' || p.kind === 'main-fwr') {
     const t = p.kind === 'main-fws' ? s.params.fwsSupplyC : s.totals.fwsReturnC

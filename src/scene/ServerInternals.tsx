@@ -6,6 +6,7 @@ import type { RackDef, RackItem } from '../data/layout'
 import { useAppStore } from '../store/useAppStore'
 import { Label } from './Label'
 import { M } from './materials'
+import { pwrLamp } from './PowerSync'
 import { Pickable } from './Pickable'
 import { Box, Cyl, Hose, Pipe } from './prims'
 import { flowMat, setStream } from './flow'
@@ -195,16 +196,24 @@ export function ServerInternals({ rack, item, h, open }: { rack: RackDef; item: 
       </Pickable>
 
       {/* ── PSUs ── */}
-      <Pickable label={`Power supplies (${sys.psuCount} shown)`} onPick={() => inspect('psu', ctx('PSUs'))}>
-        {[-1, 1].flatMap((sx) =>
-          [0, 1, 2].map((k) => (
-            <group key={`${sx}${k}`}>
-              <Box p={[sx * 0.185, y0 + 0.025 + k * 0.045, -0.31]} s={[0.062, 0.04, 0.18]} m={M.psu} />
-              <Box p={[sx * 0.185, y0 + 0.025 + k * 0.045, -0.401]} s={[0.04, 0.025, 0.003]} m={M.fan} deco />
-            </group>
-          )),
-        )}
-      </Pickable>
+      {([-1, 1] as const).map((sx) => {
+        const S = sx < 0 ? 'A' : 'B'
+        return (
+          <Pickable
+            key={sx}
+            label={`PSUs ${S}1–${S}${sys.psu.perFeed} (${(sys.psu.ratingW / 1000).toFixed(1)} kW each, feed ${S})`}
+            onPick={() => inspect('psu', ctx(`PSUs feed ${S}`), { kind: 'pwr', equip: 'psu', side: S, row: rk, rackId: rack.id, itemId: item.id })}
+          >
+            {Array.from({ length: sys.psu.perFeed }, (_, k) => (
+              <group key={k}>
+                <Box p={[sx * 0.185, y0 + 0.025 + k * 0.045, -0.31]} s={[0.062, 0.04, 0.18]} m={M.psu} />
+                <Box p={[sx * 0.185, y0 + 0.025 + k * 0.045, -0.401]} s={[0.04, 0.025, 0.003]} m={M.fan} deco />
+                <Box p={[sx * 0.185 + 0.024, y0 + 0.025 + k * 0.045, -0.4025]} s={[0.006, 0.006, 0.003]} m={pwrLamp(`psu:${rk}:${S}`)} deco />
+              </group>
+            ))}
+          </Pickable>
+        )
+      })}
 
       {/* ── coolant QDs at rear ── */}
       <Pickable label="Coolant quick-disconnects (supply / return)" onPick={() => inspect('server-qd', ctx('QDs'))}>

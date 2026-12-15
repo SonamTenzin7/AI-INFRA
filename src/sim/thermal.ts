@@ -59,6 +59,20 @@ export interface GpuGroup {
   /** per-GPU power actually dissipated, W */
   powerW: number
   plateLpm: number
+  /** both power feeds dead (set by the electrical model) */
+  unpowered: boolean
+  /** GPU power limited by the PSUs on a single feed */
+  capped: boolean
+}
+
+/** What the electrical model supplies to one row (see power.ts). */
+export interface RowSupply {
+  /** CDU pump A / B have power */
+  pumps: [boolean, boolean]
+  /** live A/B feeds reaching the racks (0–2) */
+  feeds: number
+  /** per-GPU power limit by server type, W (Infinity = none) */
+  capW: Partial<Record<ServerType, number>>
 }
 
 export interface PumpDyn {
@@ -132,6 +146,8 @@ export function initSim(p: CoolingParams): SimState {
         shutdown: false,
         powerW: (nominalW * p.itLoadPct) / 100,
         plateLpm: 0,
+        unpowered: false,
+        capped: false,
       })
     }
     const liquidKw100 = racks.reduce(
@@ -175,7 +191,7 @@ function log(s: SimState, level: SimEvent['level'], msg: string) {
 }
 
 /** Advance the simulation by `dt` seconds (mutates `s`). */
-export function stepSim(s: SimState, p: CoolingParams, dt = DYN.stepS) {
+export function stepSim(s: SimState, p: CoolingParams, dt = DYN.stepS, supply?: Record<string, RowSupply>) {
   const { fl, cS, cR } = capacities(p)
   const { designLpm, fwsMaxLpm, uaKwK } = cduDesign(p)
   const load = p.itLoadPct / 100
@@ -183,16 +199,18 @@ export function stepSim(s: SimState, p: CoolingParams, dt = DYN.stepS) {
 
   for (const r of s.rows) {
     const tag = `Row ${r.key}`
-    /* ── pumps: availability, duty/standby failover ── */
+    const sup = supply?.[r.key]
+    /* ── pumps: availability (mechanical + electrical), duty/standby failover ── */
     const [A, B] = r.pumps
-    if (A.available !== p.pumpAvail[0]) {
-      A.available = p.pumpAvail[0]
-      log(s, A.available ? 'info' : 'warning', `${tag}: pump A ${A.available ? 'restored' : 'tripped'}`)
-    }
-    if (B.available !== p.pumpAvail[1]) {
-      B.available = p.pumpAvail[1]
-      log(s, B.available ? 'info' : 'warning', `${tag}: pump B ${B.available ? 'restored' : 'tripped'}`)
-    }
+    r.pumps.forEach((pump, i) => {
+      const powered = sup ? sup.pumps[i] : true
+      const avail = p.pumpAvail[i] && powered
+      if (pump.available !== avail) {
+        pump.available = avail
+        const n = i === 0 ? 'A' : 'B'
+        log(s, avail ? 'info' : 'warning', `${tag}: pump ${n} ${avail ? 'restored' : !powered ? 'lost power' : 'tripped'}`)
+      }
+    })
     if (!A.available) A.running = false
     if (!B.available) B.running = false
     if (A.available && !A.running) A.running = true // duty pump runs whenever available
@@ -228,16 +246,30 @@ export function stepSim(s: SimState, p: CoolingParams, dt = DYN.stepS) {
     /* ── GPUs ── */
     let qLiquid = 0
     for (const g of r.groups) {
+      const name = `${tag} ${g.type === 'hgx-b200' ? 'B200' : 'B300'} GPUs`
       g.plateLpm = r.flowLpm * (g.nominalW / 1000 / r.liquidKw100)
       const demand = g.nominalW * load
-      g.powerW = g.shutdown ? g.nominalW * DYN.shutdownPowerFrac : demand * g.throttle
+      // electrical supply: both feeds lost → servers off (latched like a thermal shutdown)
+      const unpowered = sup ? sup.feeds === 0 : false
+      if (unpowered && !g.unpowered) {
+        g.shutdown = true
+        log(s, 'critical', `${name}: servers lost both power feeds. Jobs lost`)
+      }
+      if (!unpowered && g.unpowered) log(s, 'info', `${name}: power restored. Servers need a reset`)
+      g.unpowered = unpowered
+      const cap = sup?.capW[g.type] ?? Infinity
+      const capped = !g.shutdown && cap < demand * g.throttle - 0.5
+      if (capped !== g.capped) {
+        g.capped = capped
+        log(s, capped ? 'warning' : 'info', capped ? `${name}: one power feed. GPU power capped at ${cap.toFixed(0)} W` : `${name}: power cap released`)
+      }
+      g.powerW = g.unpowered ? 0 : g.shutdown ? g.nominalW * DYN.shutdownPowerFrac : Math.min(demand * g.throttle, cap)
       const qToFluidW = (g.caseC - tFluid) / rthFor(g.plateLpm)
       g.caseC += ((g.powerW - qToFluidW) / DYN.gpuHeatCapJK) * dt
       // clock throttling (proportional) and protective shutdown (latched until reset)
       const tgt = g.caseC > p.gpuThrottleC ? Math.max(DYN.throttleMin, 1 - DYN.throttleGainPerK * (g.caseC - p.gpuThrottleC)) : 1
       const wasThrottled = g.throttle < 0.98
       g.throttle += (tgt - g.throttle) * Math.min(1, dt / DYN.throttleTauS)
-      const name = `${tag} ${g.type === 'hgx-b200' ? 'B200' : 'B300'} GPUs`
       if (!wasThrottled && g.throttle < 0.98 && !g.shutdown) log(s, 'warning', `${name}: thermal throttling at ${g.caseC.toFixed(1)} °C`)
       if (wasThrottled && g.throttle >= 0.98 && !g.shutdown) log(s, 'info', `${name}: clocks restored`)
       if (!g.shutdown && g.caseC >= p.gpuShutdownC) {
@@ -245,7 +277,7 @@ export function stepSim(s: SimState, p: CoolingParams, dt = DYN.stepS) {
         log(s, 'critical', `${name}: thermal shutdown at ${g.caseC.toFixed(1)} °C. Jobs lost; GPUs need a reset`)
       }
       qLiquid += (g.gpus * qToFluidW) / 1000
-      qLiquid += (g.servers * g.otherW * load) / 1000
+      if (!g.unpowered) qLiquid += (g.servers * g.otherW * load) / 1000
     }
     r.qLiquidKw = qLiquid
 
@@ -276,8 +308,9 @@ export function stepSim(s: SimState, p: CoolingParams, dt = DYN.stepS) {
 export function resetGpus(s: SimState) {
   for (const r of s.rows)
     for (const g of r.groups)
-      if (g.shutdown) {
+      if (g.shutdown && !g.unpowered) {
         g.shutdown = false
+        g.capped = false
         g.throttle = 1
         log(s, 'info', `Row ${r.key} ${g.type === 'hgx-b200' ? 'B200' : 'B300'} GPUs: reset by operator`)
       }

@@ -6,6 +6,7 @@ import { ServerPanel } from './ServerPanel'
 import { SpecCard } from './SpecCard'
 import { CduPanel } from './CduPanel'
 import { ProbeCard } from './ProbeCard'
+import { PowerCard } from './PowerCard'
 
 const CAT_COLOR: Record<string, string> = {
   Facility: 'text-slate-300 border-slate-400/30',
@@ -36,8 +37,9 @@ export function Inspector() {
     <div className="absolute z-20 top-17 right-3 bottom-3 flex w-[390px] flex-col gap-3 overflow-y-auto">
       {rack && item?.type.startsWith('hgx') && <ServerPanel rack={rack} item={item} />}
       {rack && !item && !probe && <RackPanel rack={rack} />}
-      {cduId && probe && 'row' in probe && <CduPanel rowKey={probe.row} />}
-      {probe && probe.kind !== 'cdu' && <ProbeCard probe={probe} />}
+      {cduId && probe && probe.kind !== 'pwr' && 'row' in probe && <CduPanel rowKey={probe.row} />}
+      {probe && probe.kind === 'pwr' && <PowerCard probe={probe} />}
+      {probe && probe.kind !== 'cdu' && probe.kind !== 'pwr' && <ProbeCard probe={probe} />}
 
       {entry && (
         <div className="panel p-4 text-[13px] leading-relaxed">

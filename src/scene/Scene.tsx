@@ -5,6 +5,7 @@ import { HALL_SHOT, RACKS } from '../data/layout'
 import { CameraRig } from './CameraRig'
 import { Facility } from './Facility'
 import { FlowSync } from './FlowSync'
+import { PowerSync } from './PowerSync'
 import { Hall } from './Hall'
 import { Overhead } from './Overhead'
 import { Rack } from './Rack'
@@ -51,6 +52,7 @@ export function Scene() {
       </Environment>
 
       <FlowSync />
+      <PowerSync />
       <Hall />
       <Facility />
       <Overhead />

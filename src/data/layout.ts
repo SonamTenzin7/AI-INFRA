@@ -156,7 +156,8 @@ export const OBSTACLES: Box2[] = [
   { minX: 7.0, maxX: 10.9, minZ: 4.5, maxZ: 6.2 },
   // utility yard
   { minX: 13.0, maxX: 15.0, minZ: -6.4, maxZ: -1.6 },
-  { minX: 16.6, maxX: 19.4, minZ: -6.6, maxZ: -1.6 },
+  { minX: 15.5, maxX: 16.1, minZ: -5.8, maxZ: -2.2 },
+  { minX: 16.6, maxX: 19.4, minZ: -6.4, maxZ: -1.6 },
   { minX: 13.2, maxX: 20.2, minZ: 2.0, maxZ: 6.6 },
 ]
 

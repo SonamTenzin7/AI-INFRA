@@ -4,6 +4,7 @@ import { lpmToMass } from './coolant'
 import { ASSUME, cduDesign, computeCooling, operatingPoint, pumpCurve, type CoolingParams, type CoolingState, type LoopStatus, type RowCooling } from './cooling'
 import { DYN, initSim, resetGpus, stepSim, type RowDyn, type SimEvent, type SimState } from './thermal'
 import { FLUIDS } from './coolant'
+import { initPower, resetBreakers, stepPower, type PowerState } from './power'
 
 export interface Sample {
   t: number
@@ -14,10 +15,20 @@ export interface Sample {
   throttle: number
 }
 
+export interface PowerSample {
+  t: number
+  upsA: number
+  upsB: number
+  socA: number
+  socB: number
+  it: number
+}
+
 export interface Snapshot {
   t: number
   rows: RowDyn[]
   events: SimEvent[]
+  power: PowerState
 }
 
 interface SimUi {
@@ -25,17 +36,22 @@ interface SimUi {
   speed: number
   snap: Snapshot
   history: Record<string, Sample[]>
+  powerHistory: PowerSample[]
   setRunning: (v: boolean) => void
   setSpeed: (v: number) => void
   settle: () => void
   resetGpus: () => void
+  resetBreakers: () => void
 }
 
 const HISTORY_MAX = 900
 const TICK_MS = 50
 
 let sim: SimState = initSim(useAppStore.getState().cooling)
+let power: PowerState = initPower()
+stepPower(power, sim, useAppStore.getState().cooling, useAppStore.getState().elec, 0)
 let history: Record<string, Sample[]> = {}
+let powerHistory: PowerSample[] = []
 let lastSampleT = -Infinity
 
 function clone(s: SimState): Snapshot {
@@ -43,11 +59,15 @@ function clone(s: SimState): Snapshot {
     t: s.t,
     rows: s.rows.map((r) => ({ ...r, pumps: [{ ...r.pumps[0] }, { ...r.pumps[1] }], groups: r.groups.map((g) => ({ ...g })) })),
     events: s.events.slice(-60),
+    power: structuredClone(power),
   }
 }
 
 /** Charts (Recharts → Immer) freeze what they receive, so publish copies, never the live buffers. */
-const publishHistory = () => Object.fromEntries(Object.entries(history).map(([k, v]) => [k, v.slice()]))
+const publishHistory = () => ({
+  history: Object.fromEntries(Object.entries(history).map(([k, v]) => [k, v.slice()])),
+  powerHistory: powerHistory.slice(),
+})
 
 function sample() {
   for (const r of sim.rows) {
@@ -62,6 +82,9 @@ function sample() {
     })
     if (h.length > HISTORY_MAX) h.splice(0, h.length - HISTORY_MAX)
   }
+  const [a, b] = power.sides
+  powerHistory.push({ t: sim.t, upsA: a.upsOutKw, upsB: b.upsOutKw, socA: a.soc * 100, socB: b.soc * 100, it: power.totals.itKw })
+  if (powerHistory.length > HISTORY_MAX) powerHistory.splice(0, powerHistory.length - HISTORY_MAX)
   lastSampleT = sim.t
 }
 
@@ -70,19 +93,28 @@ export const useSim = create<SimUi>()((set, get) => ({
   speed: 1,
   snap: clone(sim),
   history: {},
+  powerHistory: [],
   setRunning: (running) => set({ running }),
   setSpeed: (speed) => set({ speed }),
   settle: () => {
-    sim = initSim(useAppStore.getState().cooling)
+    const { cooling, elec } = useAppStore.getState()
+    sim = initSim(cooling)
+    power = initPower()
+    stepPower(power, sim, cooling, elec, 0)
     history = {}
+    powerHistory = []
     lastSampleT = -Infinity
     sample()
-    set({ snap: clone(sim), history: publishHistory() })
+    set({ snap: clone(sim), ...publishHistory() })
   },
   resetGpus: () => {
     resetGpus(sim)
     set({ snap: clone(sim) })
     void get
+  },
+  resetBreakers: () => {
+    resetBreakers(power, sim)
+    set({ snap: clone(sim) })
   },
 }))
 
@@ -96,13 +128,14 @@ export function startEngine() {
   setInterval(() => {
     const ui = useSim.getState()
     if (!ui.running) return
-    const p = useAppStore.getState().cooling
+    const { cooling: p, elec } = useAppStore.getState()
     const steps = Math.max(1, Math.round((ui.speed * TICK_MS) / 1000 / DYN.stepS))
     for (let i = 0; i < steps; i++) {
-      stepSim(sim, p)
+      stepPower(power, sim, p, elec, DYN.stepS)
+      stepSim(sim, p, DYN.stepS, power.supply)
       if (sim.t - lastSampleT >= Math.max(1, ui.speed / 10)) sample()
     }
-    if (++tick % 2 === 0) useSim.setState({ snap: clone(sim), history: publishHistory() })
+    if (++tick % 2 === 0) useSim.setState({ snap: clone(sim), ...publishHistory() })
   }, TICK_MS)
 }
 

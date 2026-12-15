@@ -73,7 +73,7 @@ export const SPEC_ROWS: SpecRow[] = [
   },
   {
     label: 'PSUs (DGX reference)',
-    b200: { value: '6 PSUs', status: 'reported', source: 'NVIDIA DGX B200 User Guide' },
+    b200: { value: '6 × 3.3 kW, 5+1 redundant', status: 'datasheet', source: 'NVIDIA DGX B200 User Guide (introduction: power supplies)' },
     b300: { value: '12 PSUs, N+N redundant', status: 'datasheet', source: 'NVIDIA DGX B300 User Guide' },
   },
   {
@@ -97,6 +97,8 @@ export interface SystemModel {
   /** Per-GPU power used by the cold-plate model (W). */
   gpuTdpW: SpecValue & { w: number }
   psuCount: number
+  /** PSU arrangement used by the electrical model (OEM DLC server, not DGX). */
+  psu: SpecValue & { ratingW: number; perFeed: number }
   accent: string
 }
 
@@ -110,7 +112,14 @@ export const SYSTEMS: Record<'hgx-b200' | 'hgx-b300', SystemModel> = {
     maxPowerKw: { kw: 14.3, value: '14.3 kW', status: 'reported', source: 'DGX B200 max power used as budget reference; DLC OEM systems differ — ' + SIM },
     liquidFraction: { f: 0.8, value: '80 %', status: 'assumption', source: SIM + ' (cold-plate DLC typically captures ~70–90 %)' },
     gpuTdpW: { w: 1000, value: '1,000 W', status: 'reported', source: 'HGX B200 max GPU TDP as publicly reported; configurable by OEM — verify for your system' },
-    psuCount: 6,
+    psuCount: 4,
+    psu: {
+      ratingW: 6600,
+      perFeed: 2,
+      value: '4 × 6,600 W Titanium, 2+2 (2 on feed A, 2 on feed B)',
+      status: 'reported',
+      source: 'Supermicro 4U liquid-cooled HGX B200 datasheets (e.g. AS-4126GS-NBR-LCC: 4 × 6600 W, 2+2 Titanium). One OEM example; verify for your server',
+    },
     accent: '#3fb6a8',
   },
   'hgx-b300': {
@@ -122,7 +131,14 @@ export const SYSTEMS: Record<'hgx-b200' | 'hgx-b300', SystemModel> = {
     maxPowerKw: { kw: 15, value: '15 kW', status: 'reported', source: 'DGX B300 user-guide system max used as budget reference; DLC OEM systems differ — ' + SIM },
     liquidFraction: { f: 0.8, value: '80 %', status: 'assumption', source: SIM + ' (cold-plate DLC typically captures ~70–90 %)' },
     gpuTdpW: { w: 1100, value: '1,100 W', status: 'reported', source: 'HGX B300 GPU TDP as publicly reported; configurable by OEM — verify for your system' },
-    psuCount: 6,
+    psuCount: 4,
+    psu: {
+      ratingW: 6600,
+      perFeed: 2,
+      value: '4 × 6,600 W Titanium, 2+2 (assumed same as the B200 DLC example)',
+      status: 'assumption',
+      source: SIM + '. Assumed identical to the 4U DLC HGX B200 example; B300 DLC OEM PSU fits vary',
+    },
     accent: '#d9a441',
   },
 }

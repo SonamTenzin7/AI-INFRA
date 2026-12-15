@@ -3,8 +3,10 @@ import { persist } from 'zustand/middleware'
 import { HALL_SHOT, RACK_BY_ID, ROW_ENDS, shotForCdu, shotForItem, shotForRack, type CameraShot } from '../data/layout'
 import { DEFAULT_COOLING, type CoolingParams } from '../sim/cooling'
 import type { Probe } from '../sim/probe'
+import { DEFAULT_ELEC, type ElecParams } from '../sim/power'
 
 export type CameraMode = 'orbit' | 'walk'
+export type LeftTab = 'explore' | 'cooling' | 'power'
 
 export interface Bookmark {
   key: string
@@ -30,7 +32,8 @@ interface AppState {
   cduOpen: boolean
 
   cooling: CoolingParams
-  leftTab: 'explore' | 'cooling'
+  elec: ElecParams
+  leftTab: LeftTab
 
   hover: string | null
   shot: (CameraShot & { n: number }) | null
@@ -52,7 +55,9 @@ interface AppState {
   toggleCduDoor: () => void
   setCooling: (p: Partial<CoolingParams>) => void
   resetCooling: () => void
-  setLeftTab: (t: 'explore' | 'cooling') => void
+  setElec: (p: Partial<ElecParams>) => void
+  resetElec: () => void
+  setLeftTab: (t: LeftTab) => void
   back: () => void
   resetView: () => void
   toggleBookmark: (b: Bookmark) => void
@@ -76,6 +81,7 @@ export const useAppStore = create<AppState>()(
       selectedCduId: null,
       cduOpen: false,
       cooling: DEFAULT_COOLING,
+      elec: DEFAULT_ELEC,
       leftTab: 'explore',
       hover: null,
       shot: null,
@@ -176,6 +182,8 @@ export const useAppStore = create<AppState>()(
 
       setCooling: (p) => set((s) => ({ cooling: { ...s.cooling, ...p } })),
       resetCooling: () => set({ cooling: DEFAULT_COOLING }),
+      setElec: (p) => set((s) => ({ elec: { ...s.elec, ...p } })),
+      resetElec: () => set({ elec: DEFAULT_ELEC }),
       setLeftTab: (leftTab) => set({ leftTab }),
 
       back: () => {
@@ -218,9 +226,9 @@ export const useAppStore = create<AppState>()(
       // merge persisted cooling params over defaults so new fields get default values
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<AppState>
-        return { ...current, ...p, cooling: { ...DEFAULT_COOLING, ...(p.cooling ?? {}) } }
+        return { ...current, ...p, cooling: { ...DEFAULT_COOLING, ...(p.cooling ?? {}) }, elec: { ...DEFAULT_ELEC, ...(p.elec ?? {}) } }
       },
-      partialize: (s) => ({ bookmarks: s.bookmarks, showLabels: s.showLabels, cooling: s.cooling }),
+      partialize: (s) => ({ bookmarks: s.bookmarks, showLabels: s.showLabels, cooling: s.cooling, elec: s.elec }),
     },
   ),
 )

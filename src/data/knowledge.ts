@@ -166,6 +166,8 @@ export const KB: Record<string, KbEntry> = {
     engineering: [
       'Three-phase power P = √3 · V_LL · I · PF. At 415 V, 1 A of three-phase current ≈ 0.72 kW at unity power factor.',
       'Size tap-off breakers so the load runs at ≤80 % continuous (check local code).',
+      'In 2N each busway normally carries about half its row. If the other side fails it carries the whole row, so rate it for the full row current. Try a 1,250 A busway in the Power tab and fail side A.',
+      'Loss = 3·I²·R per run. It is small for busway (~0.1 % here), but voltage drop limits long runs.',
     ],
   },
   'fiber-tray': {
@@ -199,6 +201,7 @@ export const KB: Record<string, KbEntry> = {
     engineering: [
       'Selective coordination study and arc-flash study are mandatory engineering deliverables.',
       'A 2N topology uses two fully independent lineups (A and B).',
+      'In this simulator each LV board is fed by its transformer or, through an automatic transfer switch (ATS), by its generator. It feeds its UPS and half of the mechanical plant.',
     ],
   },
   ups: {
@@ -210,6 +213,9 @@ export const KB: Record<string, KbEntry> = {
     engineering: [
       'AI load steps are large and fast (synchronised GPU power swings). Confirm UPS and generator transient response.',
       'Efficiency is typically 95–97 % in double conversion and higher in eco-mode. Losses become heat the room must handle.',
+      'Static bypass: on an internal fault or a sustained overload the UPS transfers the load straight to its input. The load stays up, but it is no longer protected from a utility outage.',
+      'In 2N each UPS normally runs below 50 % of its rating so that it can take the whole load. That low loading is also where efficiency is worst.',
+      'Walk-in: after the generator connects, the UPS ramps its input over several seconds so the generator does not see the full load step at once. The battery covers the difference.',
     ],
   },
   battery: {
@@ -221,6 +227,7 @@ export const KB: Record<string, KbEntry> = {
     engineering: [
       'Li-ion rooms need fire detection and suppression strategies according to the applicable codes.',
       'Battery capacity fades with age. Size for end-of-life capacity.',
+      'After an outage the UPS recharges the battery. That recharge power is extra load on the generator or utility.',
     ],
   },
   rpp: {
@@ -248,7 +255,33 @@ export const KB: Record<string, KbEntry> = {
     what: 'A diesel or gas generator set that supplies long-duration backup power when the utility fails.',
     why: 'UPS batteries last minutes. Generators carry the site for hours to days.',
     interactions: 'Starts on utility loss, the ATS or paralleling switchgear transfers the load, and the UPS rides through the gap.',
-    engineering: ['Test regularly under load. Confirm the generator can accept large load steps.'],
+    engineering: [
+      'Test regularly under load. Confirm the generator can accept large load steps.',
+      'Typical sequence: confirm the utility loss (a few seconds), crank, reach rated voltage and frequency (~10 s for standby sets), transfer, then the UPS walks its load in.',
+      'If the generator fails to start, the battery runtime is all you have. Watch the battery state of charge in the Power tab.',
+    ],
+  },
+  'utility-feed': {
+    title: 'Utility medium-voltage incomer',
+    category: 'Power',
+    what: 'The point where the grid connection enters the site, usually a ring main unit or MV switchgear with protection relays and revenue metering.',
+    why: 'An AI campus is a multi-megawatt grid customer. Connection capacity, and how long it takes to obtain, often decide where a site can be built.',
+    interactions: 'Grid → MV incomer → step-down transformer → LV switchboard. A 2N site ideally takes two independent feeds, but often both come from the same grid substation. That is why a full site outage, losing both A and B, is the case to design for.',
+    engineering: [
+      'Three-phase MV current I = P / (√3 · V · PF). 4 MW at 11 kV is ~215 A.',
+      'Large synchronised GPU load swings can cause grid flicker and harmonic issues. Utilities may require studies or load-smoothing.',
+    ],
+  },
+  ats: {
+    title: 'Automatic transfer switch (ATS)',
+    category: 'Power',
+    what: 'A switch that moves the LV board from the utility transformer to the generator when the utility fails, and back again once it is stable.',
+    why: 'It is the hand-over point between utility and backup power. Its timing decides how long the UPS batteries must carry the load.',
+    interactions: 'Watches utility voltage and frequency, starts the generator, transfers when the generator is ready, and retransfers after a stable-utility delay.',
+    engineering: [
+      'Retransfer delays are typically several minutes so that the site does not go back onto a flickering grid. The simulator uses 30 s so that you can watch it.',
+      'Open transitions cause a short break that the UPS bridges. Closed transitions briefly parallel the generator with the grid and need utility approval.',
+    ],
   },
   'dry-cooler': {
     title: 'Dry cooler / cooling tower',
@@ -446,12 +479,13 @@ export const KB: Record<string, KbEntry> = {
   psu: {
     title: 'Power supply units (PSUs)',
     category: 'Power',
-    what: 'Hot-swap AC→DC power supplies at the rear of the server. DGX B300 lists 12 × 3.2 kW in an N+N configuration.',
+    what: 'Hot-swap AC→DC power supplies at the rear of the server. The liquid-cooled servers here use 4 × 6.6 kW Titanium PSUs in a 2+2 arrangement, two on feed A and two on feed B (a Supermicro 4U DLC HGX B200 example). NVIDIA\'s air-cooled DGX B200 uses 6 × 3.3 kW (5+1) and the DGX B300 uses 12 PSUs (N+N).',
     why: 'Split across feeds A and B, so a whole feed can fail without the server going down.',
     interactions: 'Rack PDU A/B → PSUs → 54 V/12 V DC distribution → GPU and CPU voltage regulators.',
     engineering: [
       'Check the N+N claim: with half the PSUs lost, can the remaining ones carry peak load?',
       'PSU efficiency (~94–96 %, Titanium class) loss becomes heat.',
+      'Here, with one feed lost, two 6.6 kW PSUs (13.2 kW DC) must carry a server budgeted at up to 15 kW input. At full load the simulator applies a power cap (power-brake style) to the GPUs. Fail a side in the Power tab at 100 % load to see it.',
     ],
   },
   fans: {

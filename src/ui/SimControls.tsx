@@ -10,26 +10,22 @@ const SERIES = [
   { key: 'gpuMax', name: 'GPU case (hottest)', color: '#00a888' },
 ] as const
 
-const AXIS = { fontSize: 10, fill: '#9c9c9c' }
-const fmtT = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+export const AXIS = { fontSize: 10, fill: '#9c9c9c' }
+export const TOOLTIP_STYLE = { background: '#0b0d10', border: '1px solid #ffffff22', fontSize: 11 }
+export const fmtT = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 
-export function SimControls() {
+/** Run/pause, speed, settle and operator resets: shared by the Cooling and Power tabs. */
+export function ClockBar({ title = 'Transient simulation' }: { title?: string }) {
   const running = useSim((s) => s.running)
   const speed = useSim((s) => s.speed)
   const t = useSim((s) => s.snap.t)
-  const events = useSim((s) => s.snap.events)
-  const anyShutdown = useSim((s) => s.snap.rows.some((r) => r.groups.some((g) => g.shutdown)))
-  const history = useSim((s) => s.history)
-  const { setRunning, setSpeed, settle, resetGpus } = useSim.getState()
-  const throttleC = useAppStore((s) => s.cooling.gpuThrottleC)
-  const [rowKey, setRowKey] = useState('1A')
-  const data = history[rowKey] ?? []
-  const last = data[data.length - 1]
-
+  const anyShutdown = useSim((s) => s.snap.rows.some((r) => r.groups.some((g) => g.shutdown && !g.unpowered)))
+  const anyTripped = useSim((s) => s.snap.power.buses.some((b) => b.tripped))
+  const { setRunning, setSpeed, settle, resetGpus, resetBreakers } = useSim.getState()
   return (
-    <section className="flex flex-col gap-2">
+    <>
       <div className="flex items-center justify-between">
-        <h3 className="panel-h">Transient simulation</h3>
+        <h3 className="panel-h">{title}</h3>
         <span className="num text-slate-300">t = {fmtT(t)}</span>
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -49,7 +45,49 @@ export function SimControls() {
             Reset GPUs
           </button>
         )}
+        {anyTripped && (
+          <button className="btn border-red-400/50 bg-red-500/15 text-red-100" onClick={resetBreakers}>
+            Reset breakers
+          </button>
+        )}
       </div>
+    </>
+  )
+}
+
+export function EventLog() {
+  const events = useSim((s) => s.snap.events)
+  return (
+    <>
+      <h3 className="panel-h mt-1">Event log</h3>
+      <ul className="max-h-36 space-y-0.5 overflow-y-auto text-[11px]">
+        {[...events]
+          .reverse()
+          .slice(0, 30)
+          .map((e, i) => (
+            <li key={i} className="flex gap-2">
+              <span className="num w-10 shrink-0 text-slate-500">{fmtT(e.t)}</span>
+              <span className={e.level === 'critical' ? 'text-red-300' : e.level === 'warning' ? 'text-amber-300' : 'text-slate-400'}>
+                {e.level === 'critical' ? '⛔ ' : e.level === 'warning' ? '⚠ ' : ''}
+                {e.msg}
+              </span>
+            </li>
+          ))}
+      </ul>
+    </>
+  )
+}
+
+export function SimControls() {
+  const history = useSim((s) => s.history)
+  const throttleC = useAppStore((s) => s.cooling.gpuThrottleC)
+  const [rowKey, setRowKey] = useState('1A')
+  const data = history[rowKey] ?? []
+  const last = data[data.length - 1]
+
+  return (
+    <section className="flex flex-col gap-2">
+      <ClockBar />
 
       <div className="flex items-center gap-1">
         <span className="text-slate-500">Row</span>
@@ -78,7 +116,7 @@ export function SimControls() {
             <YAxis tick={AXIS} stroke="#ffffff22" domain={['auto', 'auto']} unit="°" width={44} />
             <ReferenceLine y={throttleC} stroke="#9c9c9c" strokeDasharray="3 3" label={{ value: 'throttle', fill: '#9c9c9c', fontSize: 9, position: 'insideTopRight' }} />
             <Tooltip
-              contentStyle={{ background: '#0b0d10', border: '1px solid #ffffff22', fontSize: 11 }}
+              contentStyle={TOOLTIP_STYLE}
               labelFormatter={(v) => `t = ${fmtT(Number(v))}`}
               formatter={(v) => `${Number(v).toFixed(2)} °C`}
             />
@@ -96,7 +134,7 @@ export function SimControls() {
             <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={fmtT} tick={AXIS} stroke="#ffffff22" hide />
             <YAxis tick={AXIS} stroke="#ffffff22" domain={[0, 'auto']} width={44} />
             <Tooltip
-              contentStyle={{ background: '#0b0d10', border: '1px solid #ffffff22', fontSize: 11 }}
+              contentStyle={TOOLTIP_STYLE}
               labelFormatter={(v) => `t = ${fmtT(Number(v))}`}
               formatter={(v) => `${Number(v).toFixed(0)} L/min`}
             />
@@ -110,21 +148,7 @@ export function SimControls() {
         </p>
       )}
 
-      <h3 className="panel-h mt-1">Event log</h3>
-      <ul className="max-h-36 space-y-0.5 overflow-y-auto text-[11px]">
-        {[...events]
-          .reverse()
-          .slice(0, 30)
-          .map((e, i) => (
-            <li key={i} className="flex gap-2">
-              <span className="num w-10 shrink-0 text-slate-500">{fmtT(e.t)}</span>
-              <span className={e.level === 'critical' ? 'text-red-300' : e.level === 'warning' ? 'text-amber-300' : 'text-slate-400'}>
-                {e.level === 'critical' ? '⛔ ' : e.level === 'warning' ? '⚠ ' : ''}
-                {e.msg}
-              </span>
-            </li>
-          ))}
-      </ul>
+      <EventLog />
     </section>
   )
 }

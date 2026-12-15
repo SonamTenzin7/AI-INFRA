@@ -1,6 +1,7 @@
 import { CDU_X, NET_X, PODS, RACKS, RACK_H, rackLocalToWorld } from '../data/layout'
 import { useAppStore } from '../store/useAppStore'
 import { flowMat } from './flow'
+import { busMat } from './PowerSync'
 import { M } from './materials'
 import { Pickable } from './Pickable'
 import { Box, Pipe } from './prims'
@@ -12,6 +13,11 @@ const R_HEADER = 0.05
 const R_DROP = 0.022
 const FWS_Y = 3.3
 const FWR_Y = 3.45
+/** side A busway sits nearer the rack top; side B is offset and higher so the collectors do not clash */
+const BUS = [
+  { side: 'A' as const, dz: 0.15, y: 2.95, xEnd: 8.1 },
+  { side: 'B' as const, dz: 0.34, y: 3.1, xEnd: 8.7 },
+]
 
 const rows = PODS.flatMap((p) =>
   (['A', 'B'] as const).map((row) => {
@@ -85,16 +91,31 @@ export function Overhead() {
               <Pipe a={[x0 + 0.12, RACK_H, r.z]} b={[x0 + 0.12, FWR_Y, r.z]} radius={0.05} m={flowMat(`${r.key}:fwr`)} />
               <Pipe a={[x0 + 0.12, FWR_Y, r.z]} b={[8.45, FWR_Y, r.z]} radius={0.05} m={flowMat(`${r.key}:fwr`)} />
             </Pickable>
-            {/* busway */}
-            <Pickable label="Overhead busway + tap-off boxes" onPick={() => inspect('busway', ctx)}>
-              <Box p={[(x0 + 8.4) / 2, 2.95, r.z - r.f * 0.15]} s={[8.4 - x0, 0.1, 0.16]} m={M.busway} />
-              {racks.map((k) => (
-                <group key={k.id}>
-                  <Box p={[k.position[0], 2.78, r.z - r.f * 0.15]} s={[0.16, 0.22, 0.12]} m={M.busway} />
-                  <Box p={[k.position[0], (RACK_H + 2.67) / 2, r.z - r.f * 0.15]} s={[0.02, 2.67 - RACK_H, 0.02]} m={M.port} deco />
-                </group>
-              ))}
-            </Pickable>
+            {/* A and B busways (2N), each with one tap-off per rack feeding that rack's PDU */}
+            {BUS.map(({ side, dz, y, xEnd }) => {
+              const zb = r.z - r.f * dz
+              const m = busMat(`${r.key}:${side}`)
+              return (
+                <Pickable
+                  key={side}
+                  label={`Busway ${side} · ${ctx}`}
+                  onPick={() => inspect('busway', `${ctx} · side ${side}`, { kind: 'pwr', equip: 'busway', side, row: r.key })}
+                >
+                  <Box p={[(x0 + xEnd) / 2, y, zb]} s={[xEnd - x0, 0.1, 0.14]} m={m} />
+                  {racks.map((k) => {
+                    const [px, , pz] = rackLocalToWorld(k, [side === 'A' ? -0.262 : 0.262, 0, -0.5]).toArray()
+                    const top = RACK_H + 0.05
+                    return (
+                      <group key={k.id}>
+                        <Box p={[px, y - 0.16, zb]} s={[0.14, 0.2, 0.1]} m={M.busway} />
+                        <Box p={[px, (top + y - 0.26) / 2, zb]} s={[0.02, y - 0.26 - top, 0.02]} m={M.port} deco />
+                        <Box p={[px, top, (zb + pz) / 2]} s={[0.02, 0.02, Math.abs(zb - pz)]} m={M.port} deco />
+                      </group>
+                    )
+                  })}
+                </Pickable>
+              )
+            })}
             {/* fibre tray */}
             <Pickable label="Fibre tray (compute fabric)" onPick={() => inspect('fiber-tray')}>
               <Box p={[(x0 + NET_X) / 2, 2.6, r.z + r.f * 0.3]} s={[NET_X - x0 + 0.6, 0.015, 0.3]} m={M.tray} />
@@ -133,11 +154,13 @@ export function Overhead() {
           <Pipe key={i} a={a} b={b} radius={0.08} m={flowMat('main:fwr')} />
         ))}
       </Pickable>
-      {/* busway collector to RPP */}
-      <Pickable label="Busway feeder from floor PDU" onPick={() => inspect('busway')}>
-        <Box p={[8.4, 2.95, -1.25]} s={[0.16, 0.1, 11.3]} m={M.busway} />
-        <Box p={[8.4, 2.4, -6.9]} s={[0.16, 1.1, 0.16]} m={M.busway} />
-      </Pickable>
+      {/* busway collectors from the A / B output PDUs */}
+      {BUS.map(({ side, y, xEnd }) => (
+        <Pickable key={side} label={`Busway feeder ${side} from PDU-${side}`} onPick={() => inspect('rpp', `Side ${side}`, { kind: 'pwr', equip: 'rpp', side })}>
+          <Box p={[xEnd, y, -1.15]} s={[0.16, 0.1, 11.5]} m={M.busway} />
+          <Box p={[xEnd, (y + 1.9) / 2, -6.9]} s={[0.16, y - 1.9, 0.16]} m={M.busway} />
+        </Pickable>
+      ))}
     </group>
   )
 }
