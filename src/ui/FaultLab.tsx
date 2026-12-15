@@ -69,7 +69,7 @@ function FaultCard({ def, active, open, onToggle }: { def: FaultDef; active: boo
         <span className="flex-1 text-slate-200">{def.title}</span>
         <span className="shrink-0 text-[10px] text-slate-500">{def.system}</span>
         {active && (
-          <span className="shrink-0 rounded-sm px-1 text-[10px] font-semibold whitespace-nowrap" style={{ background: ST.crit + '33', color: '#fecaca' }}>
+          <span className="shrink-0 rounded-sm px-1 text-[10px] font-semibold whitespace-nowrap" style={{ background: ST.crit + '33', color: '#991b1b' }}>
             ● ACTIVE
           </span>
         )}

@@ -10,8 +10,8 @@ const SERIES = [
   { key: 'gpuMax', name: 'GPU case (hottest)', color: '#00a888' },
 ] as const
 
-export const AXIS = { fontSize: 10, fill: '#9c9c9c' }
-export const TOOLTIP_STYLE = { background: '#0b0d10', border: '1px solid #ffffff22', fontSize: 11 }
+export const AXIS = { fontSize: 10, fill: '#64748b' }
+export const TOOLTIP_STYLE = { background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 4, color: '#1e293b', fontSize: 11, boxShadow: '0 4px 12px rgb(15 23 42 / 0.12)' }
 export const fmtT = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 
 /** Run/pause, speed, settle and operator resets: shared by the Cooling and Power tabs. */
@@ -111,10 +111,10 @@ export function SimControls() {
       <div className="h-36">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 4, right: 6, bottom: 0, left: -18 }}>
-            <CartesianGrid stroke="#ffffff12" vertical={false} />
-            <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={fmtT} tick={AXIS} stroke="#ffffff22" />
-            <YAxis tick={AXIS} stroke="#ffffff22" domain={['auto', 'auto']} unit="°" width={44} />
-            <ReferenceLine y={throttleC} stroke="#9c9c9c" strokeDasharray="3 3" label={{ value: 'throttle', fill: '#9c9c9c', fontSize: 9, position: 'insideTopRight' }} />
+            <CartesianGrid stroke="#0f172a12" vertical={false} />
+            <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={fmtT} tick={AXIS} stroke="#0f172a40" />
+            <YAxis tick={AXIS} stroke="#0f172a40" domain={['auto', 'auto']} unit="°" width={44} />
+            <ReferenceLine y={throttleC} stroke="#64748b" strokeDasharray="3 3" label={{ value: 'throttle', fill: '#64748b', fontSize: 9, position: 'insideTopRight' }} />
             <Tooltip
               contentStyle={TOOLTIP_STYLE}
               labelFormatter={(v) => `t = ${fmtT(Number(v))}`}
@@ -130,9 +130,9 @@ export function SimControls() {
       <div className="h-16">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 2, right: 6, bottom: 0, left: -18 }}>
-            <CartesianGrid stroke="#ffffff12" vertical={false} />
-            <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={fmtT} tick={AXIS} stroke="#ffffff22" hide />
-            <YAxis tick={AXIS} stroke="#ffffff22" domain={[0, 'auto']} width={44} />
+            <CartesianGrid stroke="#0f172a12" vertical={false} />
+            <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={fmtT} tick={AXIS} stroke="#0f172a40" hide />
+            <YAxis tick={AXIS} stroke="#0f172a40" domain={[0, 'auto']} width={44} />
             <Tooltip
               contentStyle={TOOLTIP_STYLE}
               labelFormatter={(v) => `t = ${fmtT(Number(v))}`}

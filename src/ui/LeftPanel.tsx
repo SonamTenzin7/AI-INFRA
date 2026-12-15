@@ -7,8 +7,8 @@ import { FaultLab } from './FaultLab'
 import { Learn } from './Learn'
 
 const LEGEND = [
-  ['#6b7078', 'Power busway (glows with load; red = tripped)'],
-  ['#c9a227', 'Fibre tray'],
+  ['#8d939b', 'Power busway (glows with load; red = tripped)'],
+  ['#e2b52b', 'Fibre tray'],
   ['#3fb6a8', 'HGX B200 server'],
   ['#d9a441', 'HGX B300 server'],
 ]

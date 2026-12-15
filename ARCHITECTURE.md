@@ -17,7 +17,7 @@
 | Build | Vite + React 19 + TypeScript | Fast HMR, strict types |
 | 3D | three.js + React Three Fiber + Drei | Declarative scene graph; OrbitControls / PointerLockControls / Html / Lightformer |
 | State | Zustand (+ `persist` for bookmarks and progress) | Shared between the scene and the DOM UI without React context churn |
-| UI | Tailwind CSS v4 | Dense, dark, engineering-style panels |
+| UI | Tailwind CSS v4 | Dense, light engineering-style panels. Light-only theme: `src/index.css` mirrors the Tailwind colour scales (50↔950 … 400↔600, white↔black) in `@theme`, so the components' colour classes keep their roles on a light surface |
 | Charts | Recharts (Stage 6) | Live time-series |
 | Tests | Vitest | Physics and budget functions are pure and unit-tested |
 | Renderer | WebGL2 now; WebGPU opt-in later | Drei helpers depend on WebGL. A WebGPU path (`three/webgpu`) is planned as an opt-in flag once the scene uses only node-compatible materials. |
@@ -28,6 +28,7 @@
 - One shadow-casting light. Decorative meshes have `raycast` disabled.
 - DPR is capped at 1.75.
 - The environment lighting is generated locally from Lightformers, so no HDR file is downloaded.
+- The realistic hall surfaces (600 mm raised-floor tiles, perforated cold-aisle tiles, epoxy plant floor) are small procedural CanvasTextures from `src/scene/textures.ts`, so no image files are downloaded. Lighting is a hemisphere light, one shadowing key light and six cold-aisle point lights.
 
 ## 3. Folder and component hierarchy
 

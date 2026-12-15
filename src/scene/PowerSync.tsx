@@ -23,7 +23,7 @@ export function pwrLamp(key: string) {
 export function busMat(key: string) {
   let m = buses.get(key)
   if (!m) {
-    m = new THREE.MeshStandardMaterial({ color: '#6b7078', roughness: 0.35, metalness: 0.8, emissive: '#ff9a1f', emissiveIntensity: 0.1 })
+    m = new THREE.MeshStandardMaterial({ color: '#8d939b', roughness: 0.4, metalness: 0.7, emissive: '#ff9a1f', emissiveIntensity: 0.1 })
     buses.set(key, m)
   }
   return m

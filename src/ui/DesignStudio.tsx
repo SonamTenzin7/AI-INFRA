@@ -436,10 +436,10 @@ function FloorPlan({ d }: { d: FacilityDesign }) {
       {(['1', '2'] as const).map((p, i) => (
         <g key={p}>
           <rect x={x0 + W + 3} y={yOf[`${p}A` as RowKey] + H} width={RACKS_PER_ROW * (W + 3) - 3} height={18} fill="#2f7de1" opacity={0.12} />
-          <text x={x0 + W + 6} y={yOf[`${p}A` as RowKey] + H + 12} fontSize={9} fill="#7fb2ff">
+          <text x={x0 + W + 6} y={yOf[`${p}A` as RowKey] + H + 12} fontSize={9} fill="#1d5fbf">
             cold aisle · pod {p}
           </text>
-          <text x={4} y={yOf[`${p}A` as RowKey] + H + 12} fontSize={10} fill="#94a3b8">
+          <text x={4} y={yOf[`${p}A` as RowKey] + H + 12} fontSize={10} fill="#64748b">
             Pod {p}
           </text>
           {i === 0 && null}
@@ -450,7 +450,7 @@ function FloorPlan({ d }: { d: FacilityDesign }) {
           <text x={4} y={yOf[k] + H / 2 + 3} fontSize={9} fill="#64748b">
             {k}
           </text>
-          <rect x={x0} y={yOf[k]} width={W} height={H} rx={2} fill="#e2e8f0" opacity={0.85} />
+          <rect x={x0} y={yOf[k]} width={W} height={H} rx={2} fill="#ffffff" stroke="#94a3b8" />
           <text x={x0 + W / 2} y={yOf[k] + H / 2 + 3} fontSize={8} textAnchor="middle" fill="#0f172a">
             CDU
           </text>
@@ -461,7 +461,7 @@ function FloorPlan({ d }: { d: FacilityDesign }) {
             return (
               <g key={i}>
                 <title>{t ? `${k} position ${i + 1}: ${t.name}` : `${k} position ${i + 1}: empty`}</title>
-                <rect x={x} y={yOf[k]} width={W} height={H} rx={2} fill="none" stroke="#334155" strokeDasharray={t ? undefined : '2 2'} />
+                <rect x={x} y={yOf[k]} width={W} height={H} rx={2} fill="none" stroke="#94a3b8" strokeDasharray={t ? undefined : '2 2'} />
                 {t &&
                   Array.from({ length: n }, (_, s) => (
                     <rect key={s} x={x + 2} y={yOf[k] + H - 2 - (s + 1) * ((H - 4) / MAX_SERVERS_PER_RACK)} width={W - 4} height={(H - 4) / MAX_SERVERS_PER_RACK - 0.8} fill={s < t.b200 ? COL.b200 : COL.b300} />
@@ -469,8 +469,8 @@ function FloorPlan({ d }: { d: FacilityDesign }) {
               </g>
             )
           })}
-          <rect x={x0 + (RACKS_PER_ROW + 1) * (W + 3)} y={yOf[k]} width={W} height={H} rx={2} fill="#1e293b" stroke="#475569" />
-          <text x={x0 + (RACKS_PER_ROW + 1) * (W + 3) + W / 2} y={yOf[k] + H / 2 + 3} fontSize={8} textAnchor="middle" fill="#94a3b8">
+          <rect x={x0 + (RACKS_PER_ROW + 1) * (W + 3)} y={yOf[k]} width={W} height={H} rx={2} fill="#1e2530" stroke="#1e2530" />
+          <text x={x0 + (RACKS_PER_ROW + 1) * (W + 3) + W / 2} y={yOf[k] + H / 2 + 3} fontSize={8} textAnchor="middle" fill="#cbd5e1">
             NET
           </text>
         </g>
@@ -821,7 +821,7 @@ function ReportTab({ d, ev, current }: { d: FacilityDesign; ev: Evaluation; curr
           {rk.filter((r) => r.severity === 'high').length} high · {rk.filter((r) => r.severity === 'medium').length} medium risks · {!results ? 'simulation not run' : current ? 'simulation current' : 'simulation out of date'}
         </span>
       </div>
-      <iframe title="Report preview" srcDoc={html} className="min-h-[520px] w-full flex-1 rounded border border-white/10 bg-white" />
+      <iframe title="Report preview" srcDoc={html} className="min-h-[520px] w-full flex-1 rounded border border-white/10 bg-[#ffffff]" />
     </div>
   )
 }

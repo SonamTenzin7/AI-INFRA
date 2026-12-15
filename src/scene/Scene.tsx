@@ -23,18 +23,20 @@ export function Scene() {
       shadows
       dpr={dpr}
       camera={{ position: HALL_SHOT.pos, fov: 50, near: 0.03, far: 200 }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      gl={{ antialias: true, powerPreference: 'high-performance', toneMappingExposure: 1.05 }}
     >
       <PerformanceMonitor onIncline={() => setDpr(1.75)} onDecline={() => setDpr(1)} />
-      <color attach="background" args={['#0a0c0f']} />
-      <fog attach="fog" args={['#0a0c0f', 28, 70]} />
+      {/* bright, evenly lit white space, like a real data hall under LED troffers */}
+      <color attach="background" args={['#e4e8ec']} />
+      <fog attach="fog" args={['#e4e8ec', 34, 85]} />
 
-      <ambientLight intensity={0.35} />
-      <hemisphereLight args={['#cfe3ff', '#1a1c20', 0.6]} />
+      <ambientLight intensity={0.55} />
+      <hemisphereLight args={['#ffffff', '#a9b1ba', 1.0]} />
       <directionalLight
         castShadow
-        position={[10, 18, 9]}
-        intensity={1.5}
+        position={[8, 20, 10]}
+        intensity={1.25}
+        color="#fffaf2"
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-14}
         shadow-camera-right={22}
@@ -42,17 +44,21 @@ export function Scene() {
         shadow-camera-bottom={-12}
         shadow-camera-far={60}
         shadow-bias={-0.0004}
+        shadow-radius={4}
       />
-      {/* cold-aisle lighting under the containment roof */}
+      {/* aisle lighting under the cold-aisle containment roofs */}
       {[-3, 3].flatMap((z) =>
-        [-1.6, 1.6].map((x) => <pointLight key={`${x}${z}`} position={[x, 2.1, z]} intensity={3.5} distance={5} decay={1.6} color="#e8f1ff" />),
+        [-2.4, 0, 2.4].map((x) => <pointLight key={`${x}${z}`} position={[x, 2.1, z]} intensity={2.4} distance={4.5} decay={1.6} color="#f4f8ff" />),
       )}
 
-      {/* local reflection environment — no network download */}
+      {/* local reflection environment — a ceiling of LED panels, no network download */}
       <Environment resolution={128} frames={1}>
-        <Lightformer intensity={2.2} position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[20, 6, 1]} />
-        <Lightformer intensity={0.8} position={[-10, 3, 0]} rotation-y={Math.PI / 2} scale={[20, 3, 1]} color="#9fc7ff" />
-        <Lightformer intensity={0.6} position={[10, 3, 0]} rotation-y={-Math.PI / 2} scale={[20, 3, 1]} color="#ffd9b0" />
+        <color attach="background" args={['#d9dee3']} />
+        {[-6, -3, 0, 3, 6].map((z) => (
+          <Lightformer key={z} intensity={2.4} position={[0, 6, z]} rotation-x={Math.PI / 2} scale={[18, 0.6, 1]} />
+        ))}
+        <Lightformer intensity={0.9} position={[-12, 3, 0]} rotation-y={Math.PI / 2} scale={[20, 4, 1]} color="#eef4ff" />
+        <Lightformer intensity={0.7} position={[12, 3, 0]} rotation-y={-Math.PI / 2} scale={[20, 4, 1]} color="#fff4e6" />
       </Environment>
 
       <FlowSync />

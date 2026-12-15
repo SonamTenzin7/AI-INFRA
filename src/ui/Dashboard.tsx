@@ -205,11 +205,11 @@ function Chart(props: {
       <div className="h-24">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={props.data} margin={{ top: 4, right: 6, bottom: 0, left: -12 }}>
-            <CartesianGrid stroke="#ffffff12" vertical={false} />
-            <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={fmtT} tick={AXIS} stroke="#ffffff22" />
-            <YAxis tick={AXIS} stroke="#ffffff22" domain={props.domain ?? [props.zero ? 0 : 'auto', 'auto']} width={44} tickFormatter={(v) => Number(v).toFixed(d > 1 ? 2 : 0)} />
+            <CartesianGrid stroke="#0f172a12" vertical={false} />
+            <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={fmtT} tick={AXIS} stroke="#0f172a40" />
+            <YAxis tick={AXIS} stroke="#0f172a40" domain={props.domain ?? [props.zero ? 0 : 'auto', 'auto']} width={44} tickFormatter={(v) => Number(v).toFixed(d > 1 ? 2 : 0)} />
             {props.refY != null && (
-              <ReferenceLine y={props.refY} stroke="#9c9c9c" strokeDasharray="3 3" label={{ value: props.refLabel, fill: '#9c9c9c', fontSize: 9, position: 'insideTopRight' }} />
+              <ReferenceLine y={props.refY} stroke="#64748b" strokeDasharray="3 3" label={{ value: props.refLabel, fill: '#64748b', fontSize: 9, position: 'insideTopRight' }} />
             )}
             <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={(v) => `t = ${fmtT(Number(v))}`} formatter={(v) => (v == null ? '—' : `${Number(v).toFixed(d)} ${props.unit}`)} />
             {props.series.map(([k, n, c]) => (

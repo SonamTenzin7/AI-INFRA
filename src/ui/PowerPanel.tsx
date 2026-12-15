@@ -224,9 +224,9 @@ export function PowerPanel() {
         <div className="h-28">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={hist} margin={{ top: 4, right: 6, bottom: 0, left: -12 }}>
-              <CartesianGrid stroke="#ffffff12" vertical={false} />
-              <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={fmtT} tick={AXIS} stroke="#ffffff22" />
-              <YAxis tick={AXIS} stroke="#ffffff22" domain={[0, 'auto']} width={44} />
+              <CartesianGrid stroke="#0f172a12" vertical={false} />
+              <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={fmtT} tick={AXIS} stroke="#0f172a40" />
+              <YAxis tick={AXIS} stroke="#0f172a40" domain={[0, 'auto']} width={44} />
               <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={(v) => `t = ${fmtT(Number(v))}`} formatter={(v) => `${Number(v).toFixed(0)} kW`} />
               <Line dataKey="upsA" name="UPS A" stroke={SIDE_COLOR.A} strokeWidth={2} dot={false} isAnimationActive={false} />
               <Line dataKey="upsB" name="UPS B" stroke={SIDE_COLOR.B} strokeWidth={2} dot={false} isAnimationActive={false} />
@@ -237,9 +237,9 @@ export function PowerPanel() {
         <div className="h-20">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={hist} margin={{ top: 2, right: 6, bottom: 0, left: -12 }}>
-              <CartesianGrid stroke="#ffffff12" vertical={false} />
-              <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={fmtT} tick={AXIS} stroke="#ffffff22" hide />
-              <YAxis tick={AXIS} stroke="#ffffff22" domain={[0, 100]} width={44} />
+              <CartesianGrid stroke="#0f172a12" vertical={false} />
+              <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={fmtT} tick={AXIS} stroke="#0f172a40" hide />
+              <YAxis tick={AXIS} stroke="#0f172a40" domain={[0, 100]} width={44} />
               <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={(v) => `t = ${fmtT(Number(v))}`} formatter={(v) => `${Number(v).toFixed(1)} %`} />
               <Line dataKey="socA" name="Battery A" stroke={SIDE_COLOR.A} strokeWidth={2} dot={false} isAnimationActive={false} />
               <Line dataKey="socB" name="Battery B" stroke={SIDE_COLOR.B} strokeWidth={2} dot={false} isAnimationActive={false} />
@@ -296,7 +296,7 @@ function OneLine({ pick }: { pick: (e: PowerEquip, side?: 'A' | 'B', row?: strin
             {/* battery bar */}
             <g className="cursor-pointer" onClick={() => pick('battery', S)}>
               <title>{`Battery ${S}: ${(s.soc * 100).toFixed(0)} %`}</title>
-              <rect x={x + (S === 'A' ? -48 : 36)} y={Y.ups - 9} width={12} height={18} rx={2} fill="none" stroke="#ffffff40" />
+              <rect x={x + (S === 'A' ? -48 : 36)} y={Y.ups - 9} width={12} height={18} rx={2} fill="none" stroke="#0f172a55" />
               <rect x={x + (S === 'A' ? -46 : 38)} y={Y.ups + 7 - 14 * s.soc} width={8} height={14 * s.soc} fill={s.soc < 0.2 ? ST.crit : s.battKw > 1 ? ST.warn : ST.ok} />
             </g>
             <Node x={x} y={Y.rpp} label={`PDU-${S}`} sub={s.upsLive ? `${s.rppKw.toFixed(0)} kW` : 'dead'} tone={out} onClick={() => pick('rpp', S)} />
@@ -327,11 +327,11 @@ function OneLine({ pick }: { pick: (e: PowerEquip, side?: 'A' | 'B', row?: strin
         const tone: Tone = r.feeds === 2 ? 'ok' : r.feeds === 1 ? 'warn' : 'crit'
         return (
           <g key={row}>
-            <rect x={rowX[i] - 22} y={Y.rows - 9} width={44} height={20} rx={3} fill="#0b0d10" stroke={ST[tone]} />
-            <text x={rowX[i]} y={Y.rows + 1} textAnchor="middle" fontSize={8.5} fill="#e2e8f0">
+            <rect x={rowX[i] - 22} y={Y.rows - 9} width={44} height={20} rx={3} fill="#ffffff" stroke={ST[tone]} />
+            <text x={rowX[i]} y={Y.rows + 1} textAnchor="middle" fontSize={8.5} fill="#0f172a">
               Row {row}
             </text>
-            <text x={rowX[i]} y={Y.rows + 9} textAnchor="middle" fontSize={7} fill="#94a3b8">
+            <text x={rowX[i]} y={Y.rows + 9} textAnchor="middle" fontSize={7} fill="#64748b">
               {r.feeds === 2 ? 'A+B' : r.feeds === 1 ? 'ONE FEED' : 'NO POWER'}
             </text>
           </g>
@@ -348,11 +348,11 @@ function Wire({ x1, y1, x2, y2, tone }: { x1: number; y1: number; x2: number; y2
 function Node({ x, y, label, sub, tone, w = 64, onClick }: { x: number; y: number; label: string; sub: string; tone: Tone; w?: number; onClick: () => void }) {
   return (
     <g className="cursor-pointer" onClick={onClick}>
-      <rect x={x - w / 2} y={y - 9} width={w} height={20} rx={3} fill="#0b0d10" stroke={ST[tone]} strokeWidth={1.4} />
-      <text x={x} y={y + 1} textAnchor="middle" fontSize={8.5} fill="#e2e8f0">
+      <rect x={x - w / 2} y={y - 9} width={w} height={20} rx={3} fill="#ffffff" stroke={ST[tone]} strokeWidth={1.4} />
+      <text x={x} y={y + 1} textAnchor="middle" fontSize={8.5} fill="#0f172a">
         {label}
       </text>
-      <text x={x} y={y + 9} textAnchor="middle" fontSize={6.5} fill="#94a3b8">
+      <text x={x} y={y + 9} textAnchor="middle" fontSize={6.5} fill="#64748b">
         {sub}
       </text>
     </g>

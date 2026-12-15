@@ -69,9 +69,9 @@ export function GpuExplorer() {
         </button>
       </div>
       <div className="flex min-h-0 flex-1 gap-3">
-        <div className="relative min-w-0 flex-1 overflow-hidden rounded border border-white/10 bg-[#0b0d10]">
+        <div className="relative min-w-0 flex-1 overflow-hidden rounded border border-white/10 bg-[#eef1f4]">
           <Canvas frameloop={open ? 'always' : 'never'} camera={{ position: sm ? [0, 2.6, 2.2] : [1.9, 1.7, 2.2], fov: 40 }} dpr={[1, 2]} onPointerMissed={() => pickGpu(null)}>
-            <color attach="background" args={['#0b0d10']} />
+            <color attach="background" args={['#eef1f4']} />
             <ambientLight intensity={0.6} />
             <directionalLight position={[3, 5, 2]} intensity={1.6} />
             <directionalLight position={[-3, 2, -2]} intensity={0.4} />
