@@ -4,6 +4,8 @@ import { useAppStore } from '../store/useAppStore'
 import { RackPanel } from './RackPanel'
 import { ServerPanel } from './ServerPanel'
 import { SpecCard } from './SpecCard'
+import { CduPanel } from './CduPanel'
+import { ProbeCard } from './ProbeCard'
 
 const CAT_COLOR: Record<string, string> = {
   Facility: 'text-slate-300 border-slate-400/30',
@@ -22,6 +24,8 @@ export function Inspector() {
   const pulled = useAppStore((s) => s.pulledItemId)
   const bookmarks = useAppStore((s) => s.bookmarks)
   const toggleBookmark = useAppStore((s) => s.toggleBookmark)
+  const probe = useAppStore((s) => s.probe)
+  const cduId = useAppStore((s) => s.selectedCduId)
   const entry = key ? KB[key] : undefined
   const rack = rackId ? RACK_BY_ID.get(rackId) : undefined
   const item = rack?.items.find((i) => i.id === pulled)
@@ -31,7 +35,9 @@ export function Inspector() {
   return (
     <div className="absolute z-20 top-17 right-3 bottom-3 flex w-[390px] flex-col gap-3 overflow-y-auto">
       {rack && item?.type.startsWith('hgx') && <ServerPanel rack={rack} item={item} />}
-      {rack && !item && <RackPanel rack={rack} />}
+      {rack && !item && !probe && <RackPanel rack={rack} />}
+      {cduId && probe && 'row' in probe && <CduPanel rowKey={probe.row} />}
+      {probe && probe.kind !== 'cdu' && <ProbeCard probe={probe} />}
 
       {entry && (
         <div className="panel p-4 text-[13px] leading-relaxed">

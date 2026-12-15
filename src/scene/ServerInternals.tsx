@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { SYSTEMS } from '../data/hardware'
 import type { RackDef, RackItem } from '../data/layout'
@@ -7,7 +7,15 @@ import { useAppStore } from '../store/useAppStore'
 import { Label } from './Label'
 import { M } from './materials'
 import { Pickable } from './Pickable'
-import { Box, Cyl, Hose } from './prims'
+import { Box, Cyl, Hose, Pipe } from './prims'
+import { flowMat, setStream } from './flow'
+import { ASSUME, rowKeyOf, serverCooling, velocity } from '../sim/cooling'
+import { useCooling } from '../sim/useCooling'
+import type { Probe } from '../sim/probe'
+
+/** Cold-plate heat glow: emissive ramps from none at 45 °C to strong at 90 °C case temperature. */
+const plateHeat = new THREE.MeshStandardMaterial({ color: '#b9bec5', roughness: 0.22, metalness: 1, emissive: '#ff5a1f', emissiveIntensity: 0 })
+const dieGlow = new THREE.MeshBasicMaterial({ color: '#ff7a33', transparent: true, opacity: 0.3, depthWrite: false })
 
 type V3 = [number, number, number]
 
@@ -35,6 +43,26 @@ export function ServerInternals({ rack, item, h, open }: { rack: RackDef; item: 
   const y0 = -h / 2 + 0.003
   const ctx = (part: string) => `${rack.label} · U${item.u} · ${sys.gpu} server · ${part}`
   const fans = useRef<THREE.Group>(null)
+  const cooling = useCooling()
+  const sc = useMemo(() => serverCooling(cooling, rack, item), [cooling, rack, item])
+  const rk = rowKeyOf(rack)
+  const probe = (kind: 'srv-sup' | 'srv-ret' | 'gpu-plate', gpu?: number): Probe => ({ kind, row: rk, rackId: rack.id, itemId: item.id, gpu })
+  const caseC = sc?.gpus[0]?.caseC ?? NaN
+
+  useEffect(() => {
+    if (!sc) return
+    const id = ASSUME.pipeId
+    const plate = sc.gpus[0]?.plateLpm ?? 0
+    setStream('srv:trunk-sup', sc.tIn, velocity(sc.flowLpm, id.hose))
+    setStream('srv:trunk-ret', sc.tOut, velocity(sc.flowLpm, id.hose))
+    setStream('srv:plate-sup', sc.tIn, velocity(plate, id.plate))
+    setStream('srv:plate-ret', sc.tOut, velocity(plate, id.plate))
+    setStream('srv:man-sup', sc.tIn, velocity(sc.flowLpm / 2, 0.012))
+    setStream('srv:man-ret', sc.tOut, velocity(sc.flowLpm / 2, 0.012))
+    const heat = Number.isFinite(caseC) ? THREE.MathUtils.clamp((caseC - 45) / 45, 0, 1) : 1
+    plateHeat.emissiveIntensity = heat * 0.9
+    dieGlow.opacity = 0.15 + heat * 0.5
+  }, [sc, caseC])
 
   useFrame((_, dt) => {
     fans.current?.children.forEach((c) => (c.rotation.z += dt * 18))
@@ -53,15 +81,14 @@ export function ServerInternals({ rack, item, h, open }: { rack: RackDef; item: 
         { dx: 0.012, y: retY, supply: false },
       ].forEach(({ dx, y, supply }) => {
         const mx = THREE.MathUtils.clamp(x + dx, -0.155, 0.155)
-        out.push({
-          supply,
-          pts: [
-            [x + dx, top + 0.008, z],
-            [x + dx, y + 0.01, z + (MAN_Z - z) * 0.25],
-            [mx, y + 0.004, z + (MAN_Z - z) * 0.85],
-            [mx, y, MAN_Z],
-          ],
-        })
+        const pts: V3[] = [
+          [x + dx, top + 0.008, z],
+          [x + dx, y + 0.01, z + (MAN_Z - z) * 0.25],
+          [mx, y + 0.004, z + (MAN_Z - z) * 0.85],
+          [mx, y, MAN_Z],
+        ]
+        // drawn in flow direction: supply manifold → plate, plate → return manifold
+        out.push({ supply, pts: supply ? pts.reverse() : pts })
       })
     }
     GPU_Z.forEach((z) => GPU_X.forEach((x) => add(x, z, plateTop)))
@@ -93,11 +120,15 @@ export function ServerInternals({ rack, item, h, open }: { rack: RackDef; item: 
                   <Box key={k} p={[-0.04 + k * 0.016, y0 + 0.011, -0.062]} s={[0.01, 0.004, 0.01]} m={M.chip} deco />
                 ))}
               </Pickable>
-              <Pickable label={`GPU ${n} · cold plate`} onPick={() => inspect('gpu-cold-plate', ctx(`GPU ${n} cold plate`))}>
-                <Box p={[0, y0 + 0.009 + 0.01, 0.005]} s={[0.078, 0.02, 0.105]} m={M.coldPlate} shadow />
+              <Pickable
+                label={`GPU ${n} · cold plate · ${Number.isFinite(caseC) ? `~${caseC.toFixed(0)} °C case` : 'no coolant flow'}`}
+                onPick={() => inspect('gpu-cold-plate', ctx(`GPU ${n} cold plate`), probe('gpu-plate', n))}
+              >
+                <Box p={[0, y0 + 0.009 + 0.01, 0.005]} s={[0.078, 0.02, 0.105]} m={plateHeat} shadow />
+                <Box p={[0, y0 + 0.0075, 0.005]} s={[0.086, 0.003, 0.113]} m={dieGlow} deco />
                 <Box p={[0, plateTop + 0.0005, 0.005]} s={[0.05, 0.001, 0.07]} m={M.copper} deco />
-                <Cyl p={[-0.012, plateTop + 0.004, 0]} s={[0.005, 0.008, 0.005]} m={M.supply} />
-                <Cyl p={[0.012, plateTop + 0.004, 0]} s={[0.005, 0.008, 0.005]} m={M.ret} />
+                <Cyl p={[-0.012, plateTop + 0.004, 0]} s={[0.005, 0.008, 0.005]} m={flowMat('srv:plate-sup')} />
+                <Cyl p={[0.012, plateTop + 0.004, 0]} s={[0.005, 0.008, 0.005]} m={flowMat('srv:plate-ret')} />
               </Pickable>
             </group>
           )
@@ -115,14 +146,21 @@ export function ServerInternals({ rack, item, h, open }: { rack: RackDef; item: 
       </Pickable>
 
       {/* ── internal manifold + hoses ── */}
-      <Pickable label="Internal coolant manifold & tubing" onPick={() => inspect('server-tubing', ctx('coolant tubing'))}>
-        <Box p={[0, supY, MAN_Z]} s={[0.33, 0.012, 0.012]} m={M.supply} />
-        <Box p={[0, retY, MAN_Z]} s={[0.33, 0.012, 0.012]} m={M.ret} />
-        {hoses.map((hs, i) => (
-          <Hose key={i} points={hs.pts} radius={0.0035} m={hs.supply ? M.supply : M.ret} />
+      <Pickable label="Internal supply manifold & tubing" onPick={() => inspect('server-tubing', ctx('supply tubing'), probe('srv-sup'))}>
+        <Pipe a={[-0.03, supY, MAN_Z]} b={[-0.165, supY, MAN_Z]} radius={0.006} m={flowMat('srv:man-sup')} />
+        <Pipe a={[-0.03, supY, MAN_Z]} b={[0.165, supY, MAN_Z]} radius={0.006} m={flowMat('srv:man-sup')} />
+        {hoses.filter((h) => h.supply).map((hs, i) => (
+          <Hose key={i} points={hs.pts} radius={0.0035} m={flowMat('srv:plate-sup', true)} />
         ))}
-        <Hose points={[[-0.03, supY, MAN_Z], [-0.03, supY + 0.004, -0.3], [-0.03, y0 + 0.08, -0.395]]} radius={0.005} m={M.supply} />
-        <Hose points={[[0.03, retY, MAN_Z], [0.03, retY, -0.3], [0.03, y0 + 0.08, -0.395]]} radius={0.005} m={M.ret} />
+        <Hose points={[[-0.03, y0 + 0.08, -0.395], [-0.03, supY + 0.004, -0.3], [-0.03, supY, MAN_Z]]} radius={0.005} m={flowMat('srv:trunk-sup', true)} />
+      </Pickable>
+      <Pickable label="Internal return manifold & tubing" onPick={() => inspect('server-tubing', ctx('return tubing'), probe('srv-ret'))}>
+        <Pipe a={[-0.165, retY, MAN_Z]} b={[0.03, retY, MAN_Z]} radius={0.006} m={flowMat('srv:man-ret')} />
+        <Pipe a={[0.165, retY, MAN_Z]} b={[0.03, retY, MAN_Z]} radius={0.006} m={flowMat('srv:man-ret')} />
+        {hoses.filter((h) => !h.supply).map((hs, i) => (
+          <Hose key={i} points={hs.pts} radius={0.0035} m={flowMat('srv:plate-ret', true)} />
+        ))}
+        <Hose points={[[0.03, retY, MAN_Z], [0.03, retY, -0.3], [0.03, y0 + 0.08, -0.395]]} radius={0.005} m={flowMat('srv:trunk-ret', true)} />
       </Pickable>
 
       {/* ── CPUs, cold plates, DIMMs ── */}
@@ -172,6 +210,8 @@ export function ServerInternals({ rack, item, h, open }: { rack: RackDef; item: 
       <Pickable label="Coolant quick-disconnects (supply / return)" onPick={() => inspect('server-qd', ctx('QDs'))}>
         <Cyl p={[-0.03, y0 + 0.08, -0.415]} s={[0.011, 0.04, 0.011]} r={[Math.PI / 2, 0, 0]} m={M.supply} />
         <Cyl p={[0.03, y0 + 0.08, -0.415]} s={[0.011, 0.04, 0.011]} r={[Math.PI / 2, 0, 0]} m={M.ret} />
+        <Cyl p={[-0.03, y0 + 0.08, -0.44]} s={[0.006, 0.02, 0.006]} r={[Math.PI / 2, 0, 0]} m={M.steel} deco />
+        <Cyl p={[0.03, y0 + 0.08, -0.44]} s={[0.006, 0.02, 0.006]} r={[Math.PI / 2, 0, 0]} m={M.steel} deco />
       </Pickable>
 
       {/* ── fans ── */}

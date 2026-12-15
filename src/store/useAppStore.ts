@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { HALL_SHOT, RACK_BY_ID, shotForItem, shotForRack, type CameraShot } from '../data/layout'
+import { HALL_SHOT, RACK_BY_ID, ROW_ENDS, shotForCdu, shotForItem, shotForRack, type CameraShot } from '../data/layout'
+import { DEFAULT_COOLING, type CoolingParams } from '../sim/cooling'
+import type { Probe } from '../sim/probe'
 
 export type CameraMode = 'orbit' | 'walk'
 
@@ -21,6 +23,14 @@ interface AppState {
 
   inspectKey: string | null
   inspectContext: string | null
+  /** point in the cooling loop being inspected (pipes, plates) */
+  probe: Probe | null
+
+  selectedCduId: string | null
+  cduOpen: boolean
+
+  cooling: CoolingParams
+  leftTab: 'explore' | 'cooling'
 
   hover: string | null
   shot: (CameraShot & { n: number }) | null
@@ -37,7 +47,12 @@ interface AppState {
   toggleDoor: () => void
   pullItem: (id: string | null) => void
   setChassisOpen: (v: boolean) => void
-  inspect: (key: string, context?: string | null) => void
+  inspect: (key: string, context?: string | null, probe?: Probe | null) => void
+  selectCdu: (id: string) => void
+  toggleCduDoor: () => void
+  setCooling: (p: Partial<CoolingParams>) => void
+  resetCooling: () => void
+  setLeftTab: (t: 'explore' | 'cooling') => void
   back: () => void
   resetView: () => void
   toggleBookmark: (b: Bookmark) => void
@@ -57,6 +72,11 @@ export const useAppStore = create<AppState>()(
       chassisOpen: false,
       inspectKey: 'white-space',
       inspectContext: null,
+      probe: null,
+      selectedCduId: null,
+      cduOpen: false,
+      cooling: DEFAULT_COOLING,
+      leftTab: 'explore',
       hover: null,
       shot: null,
       bookmarks: [],
@@ -72,6 +92,9 @@ export const useAppStore = create<AppState>()(
         if (!rack) return
         set({
           selectedRackId: id,
+          selectedCduId: null,
+          cduOpen: false,
+          probe: null,
           doorOpen: false,
           pulledItemId: null,
           chassisOpen: false,
@@ -98,7 +121,7 @@ export const useAppStore = create<AppState>()(
         const rack = selectedRackId ? RACK_BY_ID.get(selectedRackId) : undefined
         if (!rack) return
         if (id === null) {
-          set({ pulledItemId: null, chassisOpen: false, inspectKey: 'rack', inspectContext: `Rack ${rack.label}` })
+          set({ pulledItemId: null, chassisOpen: false, inspectKey: 'rack', inspectContext: `Rack ${rack.label}`, probe: null })
           if (cameraMode === 'orbit') get().flyTo(shotForRack(rack))
           return
         }
@@ -110,6 +133,7 @@ export const useAppStore = create<AppState>()(
           chassisOpen: false,
           inspectKey: item.type,
           inspectContext: `${rack.label} · U${item.u}–U${item.u + item.height - 1}`,
+          probe: null,
         })
         if (cameraMode === 'orbit') get().flyTo(shotForItem(rack, item, false))
       },
@@ -123,24 +147,57 @@ export const useAppStore = create<AppState>()(
         if (cameraMode === 'orbit') get().flyTo(shotForItem(rack, item, v))
       },
 
-      inspect: (key, context = null) => set({ inspectKey: key, inspectContext: context }),
+      inspect: (key, context = null, probe = null) => set({ inspectKey: key, inspectContext: context, probe }),
+
+      selectCdu: (id) => {
+        const end = ROW_ENDS.cdus.find((c) => c.id === id)
+        if (!end) return
+        set({
+          selectedCduId: id,
+          cduOpen: false,
+          selectedRackId: null,
+          doorOpen: false,
+          pulledItemId: null,
+          chassisOpen: false,
+          inspectKey: 'cdu',
+          inspectContext: id,
+          probe: { kind: 'cdu', row: `${end.pod}${end.row}` },
+        })
+        if (get().cameraMode === 'orbit') get().flyTo(shotForCdu(end, false))
+      },
+
+      toggleCduDoor: () => {
+        const { selectedCduId, cduOpen, cameraMode } = get()
+        const end = ROW_ENDS.cdus.find((c) => c.id === selectedCduId)
+        if (!end) return
+        set({ cduOpen: !cduOpen })
+        if (cameraMode === 'orbit') get().flyTo(shotForCdu(end, !cduOpen))
+      },
+
+      setCooling: (p) => set((s) => ({ cooling: { ...s.cooling, ...p } })),
+      resetCooling: () => set({ cooling: DEFAULT_COOLING }),
+      setLeftTab: (leftTab) => set({ leftTab }),
 
       back: () => {
         const s = get()
         if (s.chassisOpen) return s.setChassisOpen(false)
         if (s.pulledItemId) return s.pullItem(null)
         if (s.doorOpen) return set({ doorOpen: false })
-        if (s.selectedRackId) return s.resetView()
+        if (s.cduOpen) return s.toggleCduDoor()
+        if (s.selectedRackId || s.selectedCduId) return s.resetView()
       },
 
       resetView: () => {
         set({
           selectedRackId: null,
+          selectedCduId: null,
+          cduOpen: false,
           doorOpen: false,
           pulledItemId: null,
           chassisOpen: false,
           inspectKey: 'white-space',
           inspectContext: null,
+          probe: null,
         })
         if (get().cameraMode === 'orbit') get().flyTo(HALL_SHOT)
       },
@@ -157,7 +214,13 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'aidc-sim',
-      partialize: (s) => ({ bookmarks: s.bookmarks, showLabels: s.showLabels }),
+      version: 2,
+      // merge persisted cooling params over defaults so new fields get default values
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<AppState>
+        return { ...current, ...p, cooling: { ...DEFAULT_COOLING, ...(p.cooling ?? {}) } }
+      },
+      partialize: (s) => ({ bookmarks: s.bookmarks, showLabels: s.showLabels, cooling: s.cooling }),
     },
   ),
 )

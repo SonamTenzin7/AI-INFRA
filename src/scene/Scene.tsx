@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { HALL_SHOT, RACKS } from '../data/layout'
 import { CameraRig } from './CameraRig'
 import { Facility } from './Facility'
+import { FlowSync } from './FlowSync'
 import { Hall } from './Hall'
 import { Overhead } from './Overhead'
 import { Rack } from './Rack'
@@ -49,6 +50,7 @@ export function Scene() {
         <Lightformer intensity={0.6} position={[10, 3, 0]} rotation-y={-Math.PI / 2} scale={[20, 3, 1]} color="#ffd9b0" />
       </Environment>
 
+      <FlowSync />
       <Hall />
       <Facility />
       <Overhead />

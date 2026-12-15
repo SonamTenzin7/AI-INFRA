@@ -13,7 +13,7 @@ interface Props {
 
 export function Label({ position, text, sub, tone = 'zone', force, hall }: Props) {
   // zone labels only in the hall overview; part labels always (when labels are on)
-  const show = useAppStore((s) => force || (s.showLabels && ((tone === 'part' && !hall) || s.selectedRackId === null)))
+  const show = useAppStore((s) => force || (s.showLabels && ((tone === 'part' && !hall) || (s.selectedRackId === null && s.selectedCduId === null))))
   // Keep Html mounted and toggle visibility: unmounting drei <Html> roots mid-render warns under React 19.
   return (
     <Html position={position} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none', display: show ? 'block' : 'none' }}>

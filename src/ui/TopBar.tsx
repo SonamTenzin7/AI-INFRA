@@ -11,6 +11,8 @@ export function TopBar() {
   const pullItem = useAppStore((s) => s.pullItem)
   const setChassisOpen = useAppStore((s) => s.setChassisOpen)
 
+  const cduId = useAppStore((s) => s.selectedCduId)
+  const cduOpen = useAppStore((s) => s.cduOpen)
   const rack = rackId ? RACK_BY_ID.get(rackId) : undefined
   const item = rack?.items.find((i) => i.id === pulled)
   const crumbs: { label: string; go?: () => void }[] = [{ label: 'Data hall', go: resetView }]
@@ -20,6 +22,7 @@ export function TopBar() {
   }
   if (item) crumbs.push({ label: `U${item.u} ${item.type === 'hgx-b300' ? 'HGX B300' : 'HGX B200'}`, go: () => setChassisOpen(false) })
   if (open) crumbs.push({ label: 'Chassis open' })
+  if (cduId) crumbs.push({ label: cduId }, ...(cduOpen ? [{ label: 'Door open' }] : []))
 
   return (
     <div className="panel absolute z-20 top-3 right-3 left-3 flex h-11 items-center gap-4 px-4">

@@ -203,3 +203,16 @@ export function shotForItem(rack: RackDef, item: RackItem, open: boolean): Camer
 }
 
 export const HALL_SHOT: CameraShot = { pos: [-9, 9.5, 12], target: [2.5, 0.6, 0] }
+
+export function shotForCdu(end: RowEnd, open: boolean): CameraShot {
+  return open
+    ? {
+        // near-frontal from across the 1.2 m aisle: a diagonal view would be blocked by the cabinet side panels
+        pos: rackLocalToWorld(end, [0.3, 1.5, 1.72]).toArray() as [number, number, number],
+        target: rackLocalToWorld(end, [0, 1.15, -0.05]).toArray() as [number, number, number],
+      }
+    : {
+        pos: rackLocalToWorld(end, [1.7, 1.45, 1.3]).toArray() as [number, number, number],
+        target: rackLocalToWorld(end, [0, 1.15, 0.6]).toArray() as [number, number, number],
+      }
+}

@@ -76,7 +76,18 @@ export function Pipe({ a, b, radius, m, deco }: { a: V3; b: V3; radius: number; 
 /** Smooth hose through control points. */
 export function Hose({ points, radius, m }: { points: V3[]; radius: number; m: THREE.Material }) {
   const geo = useMemo(
-    () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), 24, radius, 8),
+    () => {
+      const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)))
+      const g = new THREE.TubeGeometry(curve, 24, radius, 8)
+      // arc length + radius per vertex, used by the flow shader (see flow.ts)
+      const len = curve.getLength()
+      const uv = g.attributes.uv
+      const aS = new Float32Array(uv.count)
+      for (let i = 0; i < uv.count; i++) aS[i] = uv.getX(i) * len
+      g.setAttribute('aS', new THREE.BufferAttribute(aS, 1))
+      g.setAttribute('aR', new THREE.BufferAttribute(new Float32Array(uv.count).fill(radius), 1))
+      return g
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [points.flat().join()],
   )

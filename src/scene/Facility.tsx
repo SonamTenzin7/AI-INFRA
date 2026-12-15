@@ -7,6 +7,7 @@ import { Label } from './Label'
 import { M } from './materials'
 import { Pickable } from './Pickable'
 import { Box, Cyl } from './prims'
+import { Cdu } from './Cdu'
 
 export function Facility() {
   const inspect = useAppStore((s) => s.inspect)
@@ -19,16 +20,7 @@ export function Facility() {
     <group>
       {/* ── in-row CDUs ── */}
       {ROW_ENDS.cdus.map((c) => (
-        <group key={c.id} position={c.position} rotation-y={c.rotationY}>
-          <Pickable label={`In-row CDU ${c.id.replace('CDU-', '')}`} onPick={() => inspect('cdu', c.id)}>
-            <Box p={[0, RACK_H / 2, 0]} s={[RACK_W - 0.01, RACK_H, RACK_D]} m={M.cabinetLight} shadow />
-            <Box p={[0, 1.55, RACK_D / 2 + 0.002]} s={[0.3, 0.2, 0.004]} m={M.screen} deco />
-            {Array.from({ length: 10 }, (_, i) => (
-              <Box key={i} p={[0, 0.3 + i * 0.09, RACK_D / 2 + 0.002]} s={[0.48, 0.03, 0.004]} m={M.cabinet} deco />
-            ))}
-            <Box p={[0.2, 1.72, RACK_D / 2 + 0.003]} s={[0.02, 0.02, 0.004]} m={M.ledGreen} deco />
-          </Pickable>
-        </group>
+        <Cdu key={c.id} end={c} />
       ))}
 
       {/* ── network racks ── */}

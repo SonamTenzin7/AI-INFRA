@@ -94,6 +94,8 @@ export interface SystemModel {
   maxPowerKw: SpecValue & { kw: number }
   /** Share of heat removed by cold plates (rest rejected to room air). */
   liquidFraction: SpecValue & { f: number }
+  /** Per-GPU power used by the cold-plate model (W). */
+  gpuTdpW: SpecValue & { w: number }
   psuCount: number
   accent: string
 }
@@ -107,6 +109,7 @@ export const SYSTEMS: Record<'hgx-b200' | 'hgx-b300', SystemModel> = {
     rackUnits: 4,
     maxPowerKw: { kw: 14.3, value: '14.3 kW', status: 'reported', source: 'DGX B200 max power used as budget reference; DLC OEM systems differ — ' + SIM },
     liquidFraction: { f: 0.8, value: '80 %', status: 'assumption', source: SIM + ' (cold-plate DLC typically captures ~70–90 %)' },
+    gpuTdpW: { w: 1000, value: '1,000 W', status: 'reported', source: 'HGX B200 max GPU TDP as publicly reported; configurable by OEM — verify for your system' },
     psuCount: 6,
     accent: '#3fb6a8',
   },
@@ -118,6 +121,7 @@ export const SYSTEMS: Record<'hgx-b200' | 'hgx-b300', SystemModel> = {
     rackUnits: 4,
     maxPowerKw: { kw: 15, value: '15 kW', status: 'reported', source: 'DGX B300 user-guide system max used as budget reference; DLC OEM systems differ — ' + SIM },
     liquidFraction: { f: 0.8, value: '80 %', status: 'assumption', source: SIM + ' (cold-plate DLC typically captures ~70–90 %)' },
+    gpuTdpW: { w: 1100, value: '1,100 W', status: 'reported', source: 'HGX B300 GPU TDP as publicly reported; configurable by OEM — verify for your system' },
     psuCount: 6,
     accent: '#d9a441',
   },

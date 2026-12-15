@@ -40,6 +40,9 @@ src/
   sim/
     coolant.ts       Q = ṁ·cp·ΔT, fluid properties, flow and ΔT solvers (+ tests)
     rack.ts          Rack budget: power, GPUs, heat split liquid/air, flow requirement (+ tests)
+    cooling.ts       steady-state loop model: pump/system curves, ε-NTU CDU HX, pressures, per-rack/server/GPU flows (+ tests)
+    probe.ts         coolant readings at any clicked pipe / cold plate / CDU
+    useCooling.ts    memoised model shared by the scene and the UI
     (Stage 4) thermal.ts   transient lumped-capacitance GPU/cold-plate model
     (Stage 5) power.ts     power-chain model (utility → PSU), UPS state machine
     (Stage 7) faults.ts    fault injection and propagation
@@ -54,7 +57,10 @@ src/
     RackItem.tsx     server / switch faces; slides out on rails
     ServerInternals.tsx  HGX baseboard, GPU modules + cold plates, NVSwitch, CPUs, DIMMs,
                          NVMe, NICs, PSUs, fans, internal coolant tubing, quick-disconnects
-    Facility.tsx     in-row CDUs, network racks, electrical room, mechanical room, utility yard
+    Cdu.tsx          in-row CDU with opening door and internals (pumps spin at the model's rpm)
+    flow.ts          flow shader (chevrons move at real velocity, colour = temperature)
+    FlowSync.tsx     pushes model temperatures/velocities into the pipe materials
+    Facility.tsx     network racks, electrical room, mechanical room, utility yard
     Overhead.tsx     TCS supply/return headers, facility water, busway, fibre trays
     Pickable.tsx     common hover/click wrapper (also usable from WalkPicker)
     materials.ts     shared materials
@@ -101,8 +107,8 @@ Hall (orbit or walk)
 |---|---|---|
 | 1 | Hall environment, orbit + walk cameras, WASD, picking, zone labels | **Built** |
 | 2 | Racks, B200/B300 HGX servers, door → pull-out → open chassis → inspect, knowledge base, spec comparison, rack budget, bookmarks | **Built** |
-| 3 | Liquid-cooling architecture: CDU internals, animated flow in TCS/FWS loops, inspectable pipes | Next |
-| 4 | Real-time thermal/coolant solver wired to the controls and the visuals | Planned |
+| 3 | Liquid-cooling architecture: CDUs you can open (HX, N+1 pumps, filter, tank, valve), flow-shaded TCS/FWS loops with chevrons that move at the computed velocity and colour by temperature, pipe probes, steady-state loop model and controls | **Built** |
+| 4 | Transient thermal solver (lumped capacitance), GPU throttling, live response to pump trips and load steps | Next |
 | 5 | Power chain model + scene (utility → GPU), UPS events | Planned |
 | 6 | Dashboard, Recharts time series, alerts with warning/critical levels, rack configurator | Planned |
 | 7 | Fault lab (10 faults) with diagnosis and recovery | Planned |

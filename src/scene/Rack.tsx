@@ -5,7 +5,10 @@ import { RACK_D, RACK_H, RACK_UNITS, RACK_W, U, U_BASE, itemCenterY, type RackDe
 import { useAppStore } from '../store/useAppStore'
 import { M } from './materials'
 import { Pickable } from './Pickable'
-import { Box, Cyl, Pipe, damp } from './prims'
+import { Box, Pipe, damp } from './prims'
+import { flowMat } from './flow'
+import { rowKeyOf } from '../sim/cooling'
+import type { Probe } from '../sim/probe'
 import { RackItemView } from './RackItem'
 
 const KIND_NAME = { b200: 'HGX B200', b300: 'HGX B300', mixed: 'Mixed B200 + B300 servers' }
@@ -34,7 +37,10 @@ export function Rack({ rack }: { rack: RackDef }) {
   const selectRack = useAppStore((s) => s.selectRack)
   const toggleDoor = useAppStore((s) => s.toggleDoor)
   const inspect = useAppStore((s) => s.inspect)
+  const pulledId = useAppStore((s) => (s.selectedRackId === rack.id ? s.pulledItemId : null))
+  const rk = rowKeyOf(rack)
   const pickRackPart = (key: string) => (selected ? inspect(key, `Rack ${rack.label}`) : selectRack(rack.id))
+  const pickProbe = (key: string, probe: Probe) => (selected ? inspect(key, `Rack ${rack.label}`, probe) : selectRack(rack.id))
   const hw = RACK_W / 2
   const hd = RACK_D / 2
 
@@ -67,22 +73,28 @@ export function Rack({ rack }: { rack: RackDef }) {
         <RackItemView key={item.id} rack={rack} item={item} selected={selected} doorOpen={doorOpen} />
       ))}
 
-      {/* rear: coolant manifolds + rack PDUs */}
-      <Pickable label="Rack coolant manifolds (supply / return)" onPick={() => pickRackPart('rack-manifold')}>
-        <Cyl p={[-0.17, 1.2, -0.53]} s={[0.022, 2.1, 0.022]} m={M.supply} />
-        <Cyl p={[0.17, 1.2, -0.53]} s={[0.022, 2.1, 0.022]} m={M.ret} />
-        {rack.items
-          .filter((i) => i.type.startsWith('hgx'))
-          .map((i) => {
-            const y = itemCenterY(i)
-            return (
-              <group key={i.id}>
-                <Pipe a={[-0.17, y, -0.53]} b={[-0.03, y, -0.27]} radius={0.007} m={M.supply} />
-                <Pipe a={[0.17, y, -0.53]} b={[0.03, y, -0.27]} radius={0.007} m={M.ret} />
-              </group>
-            )
-          })}
+      {/* rear: coolant manifolds (top-fed) + per-server QD hoses */}
+      <Pickable label={`Rack ${rack.label} supply manifold`} onPick={() => pickProbe('rack-manifold', { kind: 'rack-sup', row: rk, rackId: rack.id })}>
+        <Pipe a={[-0.17, RACK_H - 0.05, -0.53]} b={[-0.17, 0.15, -0.53]} radius={0.022} m={flowMat(`${rk}:drop-sup`)} />
       </Pickable>
+      <Pickable label={`Rack ${rack.label} return manifold`} onPick={() => pickProbe('rack-manifold', { kind: 'rack-ret', row: rk, rackId: rack.id })}>
+        <Pipe a={[0.17, 0.15, -0.53]} b={[0.17, RACK_H - 0.05, -0.53]} radius={0.022} m={flowMat(`${rk}:drop-ret`)} />
+      </Pickable>
+      {rack.items
+        .filter((i) => i.type.startsWith('hgx') && i.id !== pulledId)
+        .map((i) => {
+          const y = itemCenterY(i)
+          return (
+            <group key={i.id}>
+              <Pickable label={`U${i.u} supply hose (QD)`} onPick={() => pickProbe('server-qd', { kind: 'srv-sup', row: rk, rackId: rack.id, itemId: i.id })}>
+                <Pipe a={[-0.17, y, -0.53]} b={[-0.03, y, -0.27]} radius={0.008} m={flowMat(`${rk}:hose-sup`)} />
+              </Pickable>
+              <Pickable label={`U${i.u} return hose (QD)`} onPick={() => pickProbe('server-qd', { kind: 'srv-ret', row: rk, rackId: rack.id, itemId: i.id })}>
+                <Pipe a={[0.03, y, -0.27]} b={[0.17, y, -0.53]} radius={0.008} m={flowMat(`${rk}:hose-ret`)} />
+              </Pickable>
+            </group>
+          )
+        })}
       <Pickable label="Rack PDUs A / B" onPick={() => pickRackPart('rack-pdu')}>
         {[-1, 1].map((sx) => (
           <group key={sx}>

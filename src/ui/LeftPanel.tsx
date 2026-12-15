@@ -1,11 +1,9 @@
 import { KB } from '../data/knowledge'
 import { useAppStore } from '../store/useAppStore'
+import { TEMP_GRADIENT_CSS } from '../scene/flow'
+import { CoolingPanel } from './CoolingPanel'
 
 const LEGEND = [
-  ['#2f7de1', 'TCS supply (cool coolant)'],
-  ['#e0582f', 'TCS return (warm coolant)'],
-  ['#2aa198', 'Facility water supply'],
-  ['#c9822b', 'Facility water return'],
   ['#6b7078', 'Power busway'],
   ['#c9a227', 'Fibre tray'],
   ['#3fb6a8', 'HGX B200 server'],
@@ -15,7 +13,7 @@ const LEGEND = [
 const STAGES: [string, boolean][] = [
   ['1 · Environment & cameras', true],
   ['2 · Racks & GPU servers', true],
-  ['3 · Liquid-cooling architecture', false],
+  ['3 · Liquid-cooling architecture', true],
   ['4 · Thermal / coolant simulation', false],
   ['5 · Electrical infrastructure', false],
   ['6 · Engineering dashboard', false],
@@ -33,9 +31,22 @@ export function LeftPanel() {
   const bookmarks = useAppStore((s) => s.bookmarks)
   const inspect = useAppStore((s) => s.inspect)
   const toggleBookmark = useAppStore((s) => s.toggleBookmark)
+  const tab = useAppStore((s) => s.leftTab)
+  const setTab = useAppStore((s) => s.setLeftTab)
 
   return (
-    <div className="panel absolute z-20 top-17 bottom-3 left-3 flex w-64 flex-col gap-4 overflow-y-auto p-3 text-xs">
+    <div className="panel absolute z-20 top-17 bottom-3 left-3 flex w-72 flex-col gap-4 overflow-y-auto p-3 text-xs">
+      <div className="flex gap-1 rounded border border-white/10 bg-black/20 p-0.5">
+        {(['explore', 'cooling'] as const).map((t) => (
+          <button key={t} className={`flex-1 rounded py-1 capitalize ${tab === t ? 'bg-cyan-400/15 text-cyan-100' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setTab(t)}>
+            {t}
+          </button>
+        ))}
+      </div>
+      {tab === 'cooling' ? (
+        <CoolingPanel />
+      ) : (
+        <>
       <section className="flex flex-col gap-2">
         <h3 className="panel-h">View</h3>
         <div className="flex flex-wrap gap-1.5">
@@ -69,11 +80,15 @@ export function LeftPanel() {
             </>
           )}
         </ul>
-        <p className="text-slate-500">Click a rack → door → server → top cover to explore inside.</p>
+        <p className="text-slate-500">Click a rack → door → server → top cover to explore inside. Click a CDU (white cabinet at the row end) or any pipe to inspect the coolant.</p>
       </section>
 
       <section className="flex flex-col gap-1.5">
         <h3 className="panel-h">Legend</h3>
+        <div className="flex items-center gap-2 text-slate-300">
+          <span className="h-2 w-4 rounded-sm" style={{ background: TEMP_GRADIENT_CSS }} />
+          Coolant pipes: colour = temperature
+        </div>
         {LEGEND.map(([c, l]) => (
           <div key={l} className="flex items-center gap-2 text-slate-300">
             <span className="h-2 w-4 rounded-sm" style={{ background: c }} />
@@ -97,6 +112,9 @@ export function LeftPanel() {
           </div>
         ))}
       </section>
+
+        </>
+      )}
 
       <section className="mt-auto flex flex-col gap-1">
         <h3 className="panel-h">Build status</h3>
