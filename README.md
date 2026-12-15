@@ -11,7 +11,12 @@ npm run build
 
 - **Architecture, simulation model and roadmap:** see [ARCHITECTURE.md](ARCHITECTURE.md).
 - **Hardware values:** each one carries a `datasheet`, `verify` or `assumption` badge and a source. Hover a value in the spec table to see where it comes from.
-- **Status:** Stages 1–6 are built (environment, cameras, racks, servers, component inspection, liquid-cooling architecture, a real-time transient thermal simulation, the 2N electrical chain, and the engineering dashboard with alarms). Stages 7–9 are planned.
+- **Status:** Stages 1–7 are built (environment, cameras, racks, servers, component inspection, liquid-cooling architecture, a real-time transient thermal simulation, the 2N electrical chain, the engineering dashboard with alarms, and the fault laboratory). Stages 8–9 are planned.
+- **Fault lab:** click **⚠ Fault lab** in the top bar (or the **Faults** tab). It covers ten faults: pump, leak, blocked pipe, hot GPU, CDU, chiller, UPS, PSU, network switch and excessive rack power.
+  - Each fault has controls to inject it and live readouts of the values it affects.
+  - Each has a briefing: what happened, why, what is affected, how the system responds, how to diagnose it and how to prevent it.
+  - Each has repair and reset actions. **Recover all** returns everything to normal.
+  - Run at 10× or 60× to see slow effects such as the chiller loss.
 - **Simulation:** the **Cooling** tab has run/pause, 1×/10×/60× speed, Settle (jump to steady state), live charts and an event log. Trip a pump or change a setpoint and watch the loop respond.
 - **Dashboard:** press **G** or click **Dashboard** in the top bar. It has four tabs:
   - **Overview:** live KPI tiles and charts.

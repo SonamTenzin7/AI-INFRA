@@ -28,7 +28,7 @@ export function ServerPanel({ rack, item }: { rack: RackDef; item: RackItem }) {
   const key = useAppStore((s) => s.inspectKey)
   const sys = SYSTEMS[item.type as 'hgx-b200' | 'hgx-b300']
   const ctx = `${rack.label} · U${item.u} · ${sys.gpu} server`
-  const g = useSim((s) => s.snap.rows.find((r) => r.key === `${rack.pod}${rack.row}`)?.groups.find((x) => x.type === item.type))
+  const g = useSim((s) => s.snap.rows.find((r) => r.key === `${rack.pod}${rack.row}`)?.groups.find((x) => x.items.includes(item.id)))
   const load = useAppStore((s) => s.cooling.itLoadPct)
 
   return (

@@ -25,7 +25,7 @@ import { SYSTEMS, NETWORK_ITEMS } from '../data/hardware'
 import { RACKS, type RackDef } from '../data/layout'
 import { ASSUME, cduDesign, pumpCurve, type CoolingParams } from './cooling'
 import { isServer } from './rack'
-import type { RowSupply, SimEvent, SimState } from './thermal'
+import { PLANT, type RowSupply, type SimEvent, type SimState } from './thermal'
 
 export type Side = 'A' | 'B'
 export const SIDES: Side[] = ['A', 'B']
@@ -95,6 +95,8 @@ export interface ElecParams {
   utility: [boolean, boolean]
   genAvail: [boolean, boolean]
   upsFault: [boolean, boolean]
+  /** UPS output lost entirely (inverter and static bypass both unavailable) */
+  upsOutputFail: [boolean, boolean]
   upsMode: 'double' | 'eco'
   /** installed 1 MW UPS modules per side */
   upsModules: number
@@ -110,6 +112,7 @@ export const DEFAULT_ELEC: ElecParams = {
   utility: [true, true],
   genAvail: [true, true],
   upsFault: [false, false],
+  upsOutputFail: [false, false],
   upsMode: 'double',
   upsModules: 5,
   batteryKwh: 500,
@@ -250,9 +253,23 @@ export function serverCapKw(type: ServerType, feeds: number) {
 
 /** Per-GPU power limit when the server runs on `feeds` feeds, W (Infinity = no cap). */
 export function gpuCapW(type: ServerType, feeds: number, loadPct: number) {
-  if (feeds >= 2) return Infinity
+  return gpuCapPsus(type, feeds * SYSTEMS[type].psu.perFeed, loadPct)
+}
+
+/** Per-GPU power limit with `n` PSUs on line, W (Infinity = all PSUs on line, no cap). */
+export function gpuCapPsus(type: ServerType, n: number, loadPct: number) {
   const s = SYSTEMS[type]
-  return Math.max(0, ((serverCapKw(type, feeds) - nonGpuKw(type, loadPct)) * 1000) / s.gpus)
+  if (n >= s.psuCount) return Infinity
+  const capKw = n > 0 ? (n * s.psu.ratingW) / 1000 / interp(PWR.psuEffCurve, 1) : 0
+  return Math.max(0, ((capKw - nonGpuKw(type, loadPct)) * 1000) / s.gpus)
+}
+
+/** PSUs on line for a server with `failed` PSUs (PSU1, 2 on feed A first) given live feeds: [on A, on B]. */
+export function psusOnline(type: ServerType, failed: number, live: [boolean, boolean]): [number, number] {
+  const per = SYSTEMS[type].psu.perFeed
+  const fA = Math.min(per, failed)
+  const fB = Math.max(0, Math.min(per, failed - per))
+  return [live[0] ? per - fA : 0, live[1] ? per - fB : 0]
 }
 
 export function upsCapacityKw(ep: ElecParams) {
@@ -306,7 +323,7 @@ export function initPower(): PowerState {
     SIDES.map((side) => ({ key: `${row}:${side}`, row, side, open: false, tripped: false, heat: 0, live: true, kw: 0, amps: 0, lossKw: 0, vdropPct: 0 })),
   )
   const supply: Record<string, RowSupply> = {}
-  for (const k of ROW_KEYS) supply[k] = { pumps: [true, true], feeds: 2, capW: {} }
+  for (const k of ROW_KEYS) supply[k] = { pumps: [true, true], feeds: 2, capW: [], unpowered: [], psuOnline: [] }
   return {
     sides: [newSide('A'), newSide('B')],
     buses,
@@ -414,7 +431,8 @@ export function stepPower(pw: PowerState, sim: SimState, cp: CoolingParams, ep: 
     const prev = sd.ups
     let next: UpsState
     const overloaded = sd.overloadT >= PWR.upsOverloadS
-    if (ep.upsFault[i] || overloaded) next = sd.lvLive ? 'bypass' : 'off'
+    if (ep.upsOutputFail[i]) next = 'off'
+    else if (ep.upsFault[i] || overloaded) next = sd.lvLive ? 'bypass' : 'off'
     else if (sd.lvLive) next = ep.upsMode === 'eco' ? 'eco' : 'online'
     else if (sd.soc > 0) next = 'battery'
     else next = 'off'
@@ -422,7 +440,7 @@ export function stepPower(pw: PowerState, sim: SimState, cp: CoolingParams, ep: 
     if (next !== prev) {
       sd.ups = next
       if (next === 'battery') L('warning', `UPS ${S} on battery`)
-      else if (next === 'off') L('critical', `UPS ${S} output lost${sd.soc <= 0 ? ': battery exhausted' : ''}. Side ${S} is dead`)
+      else if (next === 'off') L('critical', `UPS ${S} output lost${ep.upsOutputFail[i] ? ': UPS failure (inverter and bypass unavailable)' : sd.soc <= 0 ? ': battery exhausted' : ''}. Side ${S} is dead`)
       else if (next === 'bypass')
         L('warning', `UPS ${S} on static bypass (${ep.upsFault[i] ? 'UPS fault' : 'overload'}). Load is unprotected`)
       else if (prev === 'battery' || prev === 'off') L('info', `UPS ${S} back on mains, walking in over ${PWR.walkInS} s`)
@@ -447,36 +465,53 @@ export function stepPower(pw: PowerState, sim: SimState, cp: CoolingParams, ep: 
   let itKw = 0
   let psuLossKw = 0
   const racks: Record<string, RackPower> = {}
+  const down = new Set(sim.netDown)
   for (const r of sim.rows) {
     const bA = busByKey[`${r.key}:A`]
     const bB = busByKey[`${r.key}:B`]
     const live: [boolean, boolean] = [bA.live, bB.live]
     const feeds = (live[0] ? 1 : 0) + (live[1] ? 1 : 0)
-    const perServer: Partial<Record<ServerType, number>> = {}
+    const capW: number[] = []
+    const unpowered: boolean[] = []
+    const psuOnline: number[] = []
+    const rackKw: Record<string, [number, number]> = {}
     for (const g of r.groups) {
-      const kw = serverKw(g.type, load, g.powerW, g.unpowered || feeds === 0)
-      perServer[g.type] = kw
-      const eff = psuEff(g.type, kw, feeds * SYSTEMS[g.type].psu.perFeed)
+      const [nA, nB] = psusOnline(g.type, g.psuFailed, live)
+      const n = nA + nB
+      const kw = serverKw(g.type, load, g.powerW, g.unpowered || n === 0)
+      const eff = psuEff(g.type, kw, n)
       psuLossKw += g.servers * kw * (1 - eff)
+      const e = (rackKw[g.rackId] ??= [0, 0])
+      if (n > 0) {
+        e[0] += (g.servers * kw * nA) / n
+        e[1] += (g.servers * kw * nB) / n
+      }
+      capW.push(gpuCapPsus(g.type, n, load))
+      unpowered.push(n === 0)
+      psuOnline.push(n)
     }
     for (const rack of RACKS_BY_ROW[r.key]) {
-      let kw = 0
+      const share: [number, number] = [...(rackKw[rack.id] ?? [0, 0])]
+      // network equipment: dual-corded, shares the live feeds; a failed switch draws nothing
       for (const it of rack.items) {
-        if (isServer(it.type)) kw += perServer[it.type] ?? 0
-        else if (feeds > 0) kw += NETWORK_ITEMS[it.type].powerKw.kw
+        if (isServer(it.type) || feeds === 0 || down.has(it.id)) continue
+        const kw = NETWORK_ITEMS[it.type].powerKw.kw
+        if (feeds === 2) {
+          share[0] += kw / 2
+          share[1] += kw / 2
+        } else share[live[0] ? 0 : 1] += kw
       }
-      itKw += kw
-      const share: [number, number] = feeds === 2 ? [kw / 2, kw / 2] : live[0] ? [kw, 0] : live[1] ? [0, kw] : [0, 0]
+      itKw += share[0] + share[1]
       bA.kw += share[0]
       bB.kw += share[1]
       racks[rack.id] = { kw: share, amps: [amps3ph(share[0]), amps3ph(share[1])], live }
     }
     // next thermal step: feeds, GPU caps, pump power availability
-    const capW: Partial<Record<ServerType, number>> = {}
-    for (const g of r.groups) capW[g.type] = gpuCapW(g.type, feeds, load)
     pw.supply[r.key] = {
       feeds,
       capW,
+      unpowered,
+      psuOnline,
       pumps: [ep.pumpsOnUps ? pw.sides[0].upsLive : pw.sides[0].lvLive, ep.pumpsOnUps ? pw.sides[1].upsLive : pw.sides[1].lvLive],
     }
   }
@@ -511,7 +546,12 @@ export function stepPower(pw: PowerState, sim: SimState, cp: CoolingParams, ep: 
   }
   const liquidKw = sim.rows.reduce((a, r) => a + r.qLiquidKw, 0)
   const airKw = Math.max(0, itKw - liquidKw)
-  const mechTotal = PWR.rejectKwPerKw * liquidKw + PWR.airKwPerKw * airKw + PWR.miscKwPerKw * itKw
+  // heat-rejection plant: each LV side feeds half of it; chillers add compressor power
+  const lvUp = (pw.sides[0].lvLive ? 1 : 0) + (pw.sides[1].lvLive ? 1 : 0)
+  sim.plant.powerFrac = lvUp / 2
+  const chillerKw = sim.plant.qChKw / PLANT.chillerCop
+  const baseMech = PWR.rejectKwPerKw * liquidKw + PWR.airKwPerKw * airKw + PWR.miscKwPerKw * itKw
+  const mechTotal = (baseMech * lvUp) / 2 + chillerKw
 
   /* 7 ── UPS, battery, LV board, transformer, generator ── */
   let upsLossKw = 0
@@ -569,7 +609,7 @@ export function stepPower(pw: PowerState, sim: SimState, cp: CoolingParams, ep: 
     upsLossKw += sd.upsLossKw
     battKwTot += batt
 
-    sd.mechKw = sd.lvLive ? mechTotal / 2 : 0
+    sd.mechKw = sd.lvLive ? baseMech / 2 + chillerKw / Math.max(1, lvUp) : 0
     const lv = sd.lvLive ? fromMains + sd.mechKw + (ep.pumpsOnUps ? 0 : sd.pumpKw) : 0
     sd.lvKw = lv
     if (sd.source === 'utility') {

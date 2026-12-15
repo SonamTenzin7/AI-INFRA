@@ -9,17 +9,19 @@
  */
 import { ROW_ENDS, RACKS } from '../data/layout'
 import { FLUIDS } from './coolant'
-import { ASSUME, type CoolingParams } from './cooling'
+import { ASSUME, cduDesign, pumpCurve, type CoolingParams } from './cooling'
+import { serverLabel, switchLabel } from './faults'
 import type { ElecParams, PowerState } from './power'
-import { tankLevel, DYN, type SimEvent, type SimState } from './thermal'
+import { tankLevel, DYN, groupLabel, PLANT, type GpuGroup, type SimEvent, type SimState } from './thermal'
 
 export type Severity = 'warning' | 'critical'
-export type AlarmSource = 'GPU' | 'CPU' | 'Coolant' | 'CDU' | 'Pump' | 'Leak' | 'Rack power' | 'Electrical'
+export type AlarmSource = 'GPU' | 'CPU' | 'Coolant' | 'CDU' | 'Pump' | 'Leak' | 'Rack power' | 'Electrical' | 'Facility' | 'Network' | 'Workload'
 
 export type AlarmLocation =
   | { kind: 'rack'; id: string }
   | { kind: 'cdu'; id: string }
   | { kind: 'power'; equip: 'ups' | 'gen' | 'busway' | 'lv'; side: 'A' | 'B'; row?: string }
+  | { kind: 'plant' }
 
 export interface AlarmCfg {
   gpuWarnC: number
@@ -89,30 +91,66 @@ export function conditions(sim: SimState, pw: PowerState, cp: CoolingParams, ep:
 
   for (const r of sim.rows) {
     const cdu = { kind: 'cdu', id: cduOf(r.key) } as const
-    /* GPUs / CPUs */
-    for (const g of r.groups) {
-      const name = `Row ${r.key} ${TYPE[g.type]}`
-      const rack = RACKS.find((k) => `${k.pod}${k.row}` === r.key && k.items.some((i) => i.type === g.type))
-      const loc = rack ? ({ kind: 'rack', id: rack.id } as const) : undefined
-      if (g.unpowered) add({ id: `gpu-off:${r.key}:${g.type}`, severity: 'critical', source: 'GPU', message: `${name} servers have no power`, location: loc })
-      else if (g.shutdown) add({ id: `gpu-off:${r.key}:${g.type}`, severity: 'critical', source: 'GPU', message: `${name} GPUs in thermal shutdown`, location: loc })
-      if (g.caseC >= cfg.gpuWarnC)
+    /* GPUs / CPUs: one alarm per row and server type, pointing at the worst rack or server */
+    const sup = pw.supply[r.key]
+    for (const type of ['hgx-b200', 'hgx-b300'] as const) {
+      const gs = r.groups.filter((g) => g.type === type)
+      if (!gs.length) continue
+      const name = `Row ${r.key} ${TYPE[type]}`
+      const at = (g: GpuGroup) => ({ kind: 'rack', id: g.rackId }) as const
+      const where = (list: GpuGroup[]) => (list.length > 2 ? `${list.length} racks/servers incl. ${groupLabel(list[0])}` : list.map(groupLabel).join(', '))
+      const off = gs.filter((g) => g.unpowered)
+      const shut = gs.filter((g) => g.shutdown && !g.unpowered)
+      if (off.length) add({ id: `gpu-off:${r.key}:${type}`, severity: 'critical', source: 'GPU', message: `${name}: ${where(off)} have no power`, location: at(off[0]) })
+      else if (shut.length) add({ id: `gpu-off:${r.key}:${type}`, severity: 'critical', source: 'GPU', message: `${name}: ${where(shut)} in thermal shutdown`, location: at(shut[0]) })
+      const hot = gs.reduce((m, g) => (g.caseC > m.caseC ? g : m))
+      if (hot.caseC >= cfg.gpuWarnC)
         add({
-          id: `gpu-temp:${r.key}:${g.type}`,
-          severity: g.caseC >= cfg.gpuCritC ? 'critical' : 'warning',
+          id: `gpu-temp:${r.key}:${type}`,
+          severity: hot.caseC >= cfg.gpuCritC ? 'critical' : 'warning',
           source: 'GPU',
-          message: `${name} GPU case ${g.caseC.toFixed(1)} °C (≥ ${g.caseC >= cfg.gpuCritC ? cfg.gpuCritC : cfg.gpuWarnC} °C)${g.throttle < 0.98 && !g.shutdown ? `, throttled to ${(g.throttle * 100).toFixed(0)} %` : ''}`,
-          location: loc,
+          message: `${name} GPU case ${hot.caseC.toFixed(1)} °C at ${groupLabel(hot)} (≥ ${hot.caseC >= cfg.gpuCritC ? cfg.gpuCritC : cfg.gpuWarnC} °C)${hot.throttle < 0.98 && !hot.shutdown ? `, throttled to ${(hot.throttle * 100).toFixed(0)} %` : ''}`,
+          location: at(hot),
         })
-      if (g.cpuC >= cfg.cpuWarnC)
+      const cpu = gs.reduce((m, g) => (g.cpuC > m.cpuC ? g : m))
+      if (cpu.cpuC >= cfg.cpuWarnC)
         add({
-          id: `cpu-temp:${r.key}:${g.type}`,
-          severity: g.cpuC >= cfg.cpuCritC ? 'critical' : 'warning',
+          id: `cpu-temp:${r.key}:${type}`,
+          severity: cpu.cpuC >= cfg.cpuCritC ? 'critical' : 'warning',
           source: 'CPU',
-          message: `${name} host CPU ${g.cpuC.toFixed(1)} °C (≥ ${g.cpuC >= cfg.cpuCritC ? cfg.cpuCritC : cfg.cpuWarnC} °C)`,
-          location: loc,
+          message: `${name} host CPU ${cpu.cpuC.toFixed(1)} °C at ${groupLabel(cpu)} (≥ ${cpu.cpuC >= cfg.cpuCritC ? cfg.cpuCritC : cfg.cpuWarnC} °C)`,
+          location: at(cpu),
         })
-      if (g.capped) add({ id: `gpu-cap:${r.key}:${g.type}`, severity: 'warning', source: 'Electrical', message: `${name} GPUs power-capped (one power feed)`, location: loc })
+      const capped = gs.filter((g) => g.capped && g.psuFailed === 0)
+      if (capped.length) add({ id: `gpu-cap:${r.key}:${type}`, severity: 'warning', source: 'Electrical', message: `${name} GPUs power-capped (one power feed)`, location: at(capped[0]) })
+    }
+    /* server PSUs (per server with failed PSUs) */
+    r.groups.forEach((g, i) => {
+      if (g.psuFailed <= 0) return
+      const n = sup?.psuOnline[i] ?? 4 - g.psuFailed
+      const crit = g.unpowered || g.capped || n < 2
+      add({
+        id: `psu:${g.items[0]}`,
+        severity: crit ? 'critical' : 'warning',
+        source: 'Electrical',
+        message: `Server ${serverLabel(g.items[0])}: ${g.psuFailed} PSU${g.psuFailed > 1 ? 's' : ''} failed, ${n} of 4 on line${g.unpowered ? ': SERVER OFF' : g.capped ? `: GPUs capped at ${g.powerW.toFixed(0)} W` : n === 3 ? ': redundancy reduced' : ': no PSU redundancy'}`,
+        location: { kind: 'rack', id: g.rackId },
+      })
+    })
+
+    /* CDU faults seen by its controller */
+    const cduTag = cduOf(r.key)
+    if (r.cduFault === 'trip') add({ id: `cdu-fault:${r.key}`, severity: 'critical', source: 'CDU', message: `${cduTag}: controller fault, unit stopped`, location: cdu })
+    else if (r.cduFault === 'valve' || (r.valveCmd - r.valve > 0.2 && r.flowLpm > 1))
+      add({ id: `cdu-fault:${r.key}`, severity: 'critical', source: 'CDU', message: `${cduTag}: FWS valve commanded ${(r.valveCmd * 100).toFixed(0)} %, position ${(r.valve * 100).toFixed(0)} %: actuator fault`, location: cdu })
+    const approach = r.tS - r.fwsInC
+    if (r.valve > 0.97 && r.flowLpm > 1 && approach > ASSUME.ratedApproachK * 2 && r.fwsInC <= cp.fwsSupplyC + 1)
+      add({ id: `hx:${r.key}`, severity: 'warning', source: 'CDU', message: `${cduTag}: HX approach ${approach.toFixed(1)} K with the FWS valve fully open (design ${ASSUME.ratedApproachK} K): suspect fouling`, location: cdu })
+    if (r.kMult > 1.05 && r.flowLpm > 1) {
+      const { k } = pumpCurve(cduDesign(cp).designLpm)
+      const dpS = k * (r.kMult - 1) * r.flowLpm * r.flowLpm
+      if (dpS > 0.3)
+        add({ id: `strainer:${r.key}`, severity: dpS > 1 ? 'critical' : 'warning', source: 'CDU', message: `${cduTag}: strainer Δp ${dpS.toFixed(2)} bar (clean ≈ 0): blocked`, location: cdu })
     }
 
     /* coolant flow */
@@ -201,6 +239,31 @@ export function conditions(sim: SimState, pw: PowerState, cp: CoolingParams, ep:
       message: `Row ${row}: ${e.n} rack${e.n > 1 ? 's' : ''} ≥ ${cfg.rackWarnPct} % of the ${cfg.rackCapKw} kW rack rating (max ${e.max.toFixed(1)} kW, ${e.id.slice(3)})${e.max >= cfg.rackCapKw ? ': OVER CAPACITY' : ''}`,
       location: { kind: 'rack', id: e.id },
     })
+
+  /* facility water plant */
+  const pl = sim.plant
+  if (pl.chAvail < PLANT.chillers)
+    add({ id: 'chiller', severity: 'warning', source: 'Facility', message: `Chiller failure: ${pl.chAvail} of ${PLANT.chillers} trim chillers available (outdoor ${cp.ambientC} °C)`, location: { kind: 'plant' } })
+  const over = pl.tSup - cp.fwsSupplyC
+  if (over > 1.5)
+    add({
+      id: 'fws-temp',
+      severity: over > 5 ? 'critical' : 'warning',
+      source: 'Facility',
+      message: `Facility water supply ${pl.tSup.toFixed(1)} °C, ${over.toFixed(1)} K above setpoint: heat rejection ${(pl.qFreeKw + pl.qChKw).toFixed(0)} of ${pl.qInKw.toFixed(0)} kW`,
+      location: { kind: 'plant' },
+    })
+
+  /* network + workload */
+  for (const id of sim.netDown) {
+    const rack = id.startsWith('leaf:') ? undefined : id.replace(/-TOR$/, '')
+    const row = id.startsWith('leaf:') ? id.slice(5) : undefined
+    add({ id: `net:${id}`, severity: 'critical', source: 'Network', message: `${switchLabel(id)} DOWN: ${row ? 'backend links of every server in the row lost' : '8 servers lost the frontend network'}`, location: rack ? { kind: 'rack', id: rack } : row ? { kind: 'cdu', id: cduOf(row) } : undefined })
+  }
+  for (const j of sim.jobs) {
+    if (j.state === 'stalled') add({ id: `job:${j.pod}`, severity: 'critical', source: 'Workload', message: `Pod ${j.pod} training job stalled: ${j.reason}` })
+    else if (j.state === 'restarting') add({ id: `job:${j.pod}`, severity: 'warning', source: 'Workload', message: `Pod ${j.pod} training job restarting from checkpoint (${j.timer.toFixed(0)} s)` })
+  }
 
   /* electrical */
   for (const sd of pw.sides) {
@@ -291,14 +354,15 @@ export function ackAll(st: AlarmState, t: number) {
   for (const a of [...st.active]) ackAlarm(st, a.id, t)
 }
 
-/** Effective GPU utilisation, %: demand × clock fraction, 0 for shut-down GPUs. */
-export function gpuUtilPct(sim: SimState) {
+/** Effective GPU utilisation, %: demand × clock fraction, 0 for shut-down, unpowered or stalled GPUs. */
+export function gpuUtilPct(sim: Pick<SimState, 'rows'>) {
   let n = 0
   let u = 0
   for (const r of sim.rows)
     for (const g of r.groups) {
       n += g.gpus
-      if (!g.shutdown && !g.unpowered) u += g.gpus * (g.powerW / g.nominalW)
+      // GPUs waiting in a stalled job draw power but do no useful work
+      if (!g.shutdown && !g.unpowered && !g.stalled) u += g.gpus * (g.powerW / g.nominalW)
     }
   return n ? (u / n) * 100 : 0
 }

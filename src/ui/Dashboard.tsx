@@ -1,5 +1,7 @@
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { RACKS } from '../data/layout'
+
+const PLANT_SHOT = { pos: [11.3, 2.7, 1.0] as [number, number, number], target: [8.3, 1.0, 5.0] as [number, number, number] }
 import { DEFAULT_ALARM_CFG, gpuUtilPct, requiredFlowLpm, type Alarm, type AlarmLocation, type AlarmSource } from '../sim/alarms'
 import { ASSUME } from '../sim/cooling'
 import { useSim, type SiteSample } from '../sim/engine'
@@ -20,8 +22,12 @@ export function useGoTo() {
     const s = st()
     if (loc.kind === 'rack') s.selectRack(loc.id)
     else if (loc.kind === 'cdu') s.selectCdu(loc.id)
-    else {
-      s.setLeftTab('power')
+    else if (loc.kind === 'plant') {
+      if (s.leftTab !== 'faults') s.setLeftTab('cooling')
+      s.inspect('chiller', 'Facility water plant')
+      s.flyTo(PLANT_SHOT)
+    } else {
+      if (s.leftTab !== 'faults') s.setLeftTab('power')
       s.inspect(loc.equip === 'lv' ? 'switchgear' : loc.equip === 'gen' ? 'generator' : loc.equip, `Side ${loc.side}${loc.row ? ` · row ${loc.row}` : ''}`, {
         kind: 'pwr',
         equip: loc.equip,

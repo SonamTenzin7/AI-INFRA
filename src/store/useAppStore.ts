@@ -5,9 +5,10 @@ import { DEFAULT_COOLING, type CoolingParams } from '../sim/cooling'
 import type { Probe } from '../sim/probe'
 import { DEFAULT_ELEC, type ElecParams } from '../sim/power'
 import { DEFAULT_ALARM_CFG, type AlarmCfg } from '../sim/alarms'
+import { NO_FAULTS, type FaultParams } from '../sim/faults'
 
 export type CameraMode = 'orbit' | 'walk'
-export type LeftTab = 'explore' | 'cooling' | 'power'
+export type LeftTab = 'explore' | 'cooling' | 'power' | 'faults'
 export type DashTab = 'overview' | 'rows' | 'racks' | 'alarms'
 
 export interface Bookmark {
@@ -36,6 +37,8 @@ interface AppState {
   cooling: CoolingParams
   elec: ElecParams
   alarmCfg: AlarmCfg
+  /** injected faults (Stage 7 fault lab) */
+  faults: FaultParams
   leftTab: LeftTab
   dashOpen: boolean
   dashTab: DashTab
@@ -65,6 +68,8 @@ interface AppState {
   setLeftTab: (t: LeftTab) => void
   setAlarmCfg: (p: Partial<AlarmCfg>) => void
   resetAlarmCfg: () => void
+  setFaults: (f: Partial<FaultParams>) => void
+  clearFaults: () => void
   openDash: (tab?: DashTab | null) => void
   closeDash: () => void
   back: () => void
@@ -92,6 +97,7 @@ export const useAppStore = create<AppState>()(
       cooling: DEFAULT_COOLING,
       elec: DEFAULT_ELEC,
       alarmCfg: DEFAULT_ALARM_CFG,
+      faults: NO_FAULTS,
       dashOpen: false,
       dashTab: 'overview',
       leftTab: 'explore',
@@ -198,6 +204,8 @@ export const useAppStore = create<AppState>()(
       resetElec: () => set({ elec: DEFAULT_ELEC }),
       setAlarmCfg: (p) => set((s) => ({ alarmCfg: { ...s.alarmCfg, ...p } })),
       resetAlarmCfg: () => set({ alarmCfg: DEFAULT_ALARM_CFG }),
+      setFaults: (f) => set((s) => ({ faults: { ...s.faults, ...f } })),
+      clearFaults: () => set({ faults: NO_FAULTS }),
       openDash: (tab = null) => set((s) => ({ dashOpen: true, dashTab: tab ?? s.dashTab })),
       closeDash: () => set({ dashOpen: false }),
       setLeftTab: (leftTab) => set({ leftTab }),
@@ -242,9 +250,9 @@ export const useAppStore = create<AppState>()(
       // merge persisted cooling params over defaults so new fields get default values
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<AppState>
-        return { ...current, ...p, cooling: { ...DEFAULT_COOLING, ...(p.cooling ?? {}) }, elec: { ...DEFAULT_ELEC, ...(p.elec ?? {}) }, alarmCfg: { ...DEFAULT_ALARM_CFG, ...(p.alarmCfg ?? {}) } }
+        return { ...current, ...p, cooling: { ...DEFAULT_COOLING, ...(p.cooling ?? {}) }, elec: { ...DEFAULT_ELEC, ...(p.elec ?? {}) }, alarmCfg: { ...DEFAULT_ALARM_CFG, ...(p.alarmCfg ?? {}) }, faults: { ...NO_FAULTS, ...(p.faults ?? {}) } }
       },
-      partialize: (s) => ({ bookmarks: s.bookmarks, showLabels: s.showLabels, cooling: s.cooling, elec: s.elec, alarmCfg: s.alarmCfg, dashOpen: s.dashOpen }),
+      partialize: (s) => ({ bookmarks: s.bookmarks, showLabels: s.showLabels, cooling: s.cooling, elec: s.elec, alarmCfg: s.alarmCfg, faults: s.faults, dashOpen: s.dashOpen }),
     },
   ),
 )

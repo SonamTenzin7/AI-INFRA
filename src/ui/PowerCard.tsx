@@ -167,14 +167,18 @@ export function PowerCard({ probe }: { probe: PowerProbe }) {
       const item = rack?.items.find((x) => x.id === probe.itemId)
       if (!rack || !item || (item.type !== 'hgx-b200' && item.type !== 'hgx-b300')) return null
       const sys = SYSTEMS[item.type]
-      const g = rows.find((r) => r.key === `${rack.pod}${rack.row}`)?.groups.find((x) => x.type === item.type)
-      const feeds = pw.supply[`${rack.pod}${rack.row}`]?.feeds ?? 2
-      const n = feeds * sys.psu.perFeed
+      const row = rows.find((r) => r.key === `${rack.pod}${rack.row}`)
+      const gi = row?.groups.findIndex((x) => x.items.includes(item.id)) ?? -1
+      const g = gi >= 0 ? row!.groups[gi] : undefined
+      const sup = pw.supply[`${rack.pod}${rack.row}`]
+      const feeds = sup?.feeds ?? 2
+      const n = sup && gi >= 0 ? (sup.psuOnline[gi] ?? feeds * sys.psu.perFeed) : feeds * sys.psu.perFeed
       const kw = g ? serverKw(item.type, load, g.powerW, g.unpowered) : 0
       const eff = psuEff(item.type, kw, n)
       title = `Server PSUs · ${sys.psu.value}`
-      state = feeds === 2 ? 'A + B, sharing' : feeds === 1 ? 'ONE FEED' : 'NO POWER'
-      tone = feeds === 2 ? 'ok' : feeds === 1 ? 'warn' : 'crit'
+      const failed = g?.psuFailed ?? 0
+      state = n === 0 ? 'NO POWER' : failed ? `${failed} PSU${failed > 1 ? 's' : ''} FAILED` : feeds === 2 ? 'A + B, sharing' : 'ONE FEED'
+      tone = n === 0 ? 'crit' : n < 2 ? 'crit' : n < sys.psuCount ? 'warn' : 'ok'
       cells.push(
         { label: 'Server input', value: `${f1(kw)} kW` },
         { label: 'PSUs on line', value: `${n} of ${sys.psuCount}`, sub: `${f0(n ? (kw * eff * 100) / (n * sys.psu.ratingW / 1000) : 0)} % load each` },

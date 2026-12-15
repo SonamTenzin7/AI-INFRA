@@ -46,7 +46,8 @@ src/
     thermal.ts       transient lumped-capacitance loop + GPU model (+ tests)
     engine.ts        real-time runner, history, live merge into the CoolingState shape
     power.ts         2N power chain (utility → PSU): sources, ATS, UPS/battery state machines, busway breakers, losses, PUE (+ tests)
-    (Stage 7) faults.ts    fault injection and propagation
+    alarms.ts        alarm conditions, on-delay, ack/clear state machine (+ tests)
+    faults.ts        fault-lab parameters, the 10-fault catalogue and engineering briefings (+ coupled tests)
   store/
     useAppStore.ts   camera mode, selection, rack/server interaction state, bookmarks
   scene/
@@ -114,6 +115,28 @@ Hall (orbit or walk)
   - CPU lumped nodes (350 W per CPU from Intel ARK, cold-plate R ∝ V̇^-0.8).
   - Loop inventory with a 60 L expansion tank. A leak drains it, the rope sensor alarms after 0.5 L, and at low-low level the CDU stops its pumps.
 
+**Fault lab (Stage 7, `src/sim/faults.ts`, `src/ui/FaultLab.tsx`):** a fault only changes a physical parameter; the thermal, electrical and alarm models compute the consequences.
+
+| # | Fault | What it changes in the model |
+|---|---|---|
+| 1 | Cooling pump failure | pump availability per CDU (A, B or both); duty/standby failover runs as before |
+| 2 | Coolant leakage | leak at a rack drains the loop inventory → rope sensor → tank low → low-low pump trip |
+| 3 | Blocked coolant pipe | CDU strainer: system-curve multiplier `1 + share·((1/(1−b))²−1)` → lower flow, higher head. Rack hose: branch flow factor `1/√(1+K)`; flow is re-balanced across the row |
+| 4 | High GPU temperature | one server's cold-plate R × 2 / 3 / 20 (TIM ageing, pump-out, air lock); the server is split into its own thermal group |
+| 5 | CDU failure | valve stuck closed (actual 0 % vs commanded), HX fouling (UA × 0.3), or controller trip (pumps off, valve closed) |
+| 6 | Chiller failure | facility-water plant node `C·dT/dt = Q_in − Q_dry − Q_chiller`; dry coolers reject `UA·(T_ret − T_outdoor)`, chillers trim the rest |
+| 7 | UPS failure | internal fault → static bypass, or output lost → side dead (2N: other side carries all load, B300 caps, pump failover) |
+| 8 | Power supply failure | 1–4 PSUs failed on one server (PSU1/2 on feed A first): PSUs on line set the GPU power cap or switch the server off |
+| 9 | Network switch failure | compute-fabric leaf or frontend ToR down → that pod's synchronous job stalls; GPUs drop to 15 % TDP; restart from checkpoint after 30 s |
+| 10 | Excessive rack power | 1–2 unplanned servers added in U35–U42: rack, busway and CDU loads rise; flow per server falls |
+
+Supporting model changes:
+- **GPU groups per rack and type.** A server-level fault splits that server into its own group. Alarms aggregate back to one per row and type, pointing at the worst rack.
+- **Facility-water plant.** Dry coolers plus 2 × 2 MW trim chillers (COP 5), a 15 m³ buffer, and an outdoor temperature control (default 18 °C, so the chillers are normally idle). Chiller electrical power is included in PUE.
+- **Workload.** One synchronous training job per pod. Losing any GPU group (thermal shutdown or no power), or a switch, stalls the whole pod. Utilisation counts stalled GPUs as zero.
+
+Each fault card in the UI has injection controls, live readouts and a recovery action. It also has the six-part briefing: what happened, why, what is affected, how the system responds, how to diagnose it and how to prevent it. **Recover all** clears every fault, refills the loops, resets breakers and resets the GPUs.
+
 ## 6. Development roadmap
 
 | Stage | Scope | Status |
@@ -124,6 +147,6 @@ Hall (orbit or walk)
 | 4 | Transient thermal solver (lumped capacitance, 50 ms fixed step, 1×/10×/60×), pump spin-down and 5 s failover, PI-controlled FWS valve, GPU throttling and latched shutdown, live 3D/probes/panels, event log and live charts | **Built** |
 | 5 | Power chain model + scene (utility → GPU), UPS events | **Built** |
 | 6 | Dashboard (KPI tiles, 6 live charts, per-row table, rack power map), alarm system (on-delay, ack, escalation, history, configurable thresholds, 3D beacons), CPU thermal nodes, coolant leak + expansion-tank model, rack configurator | **Built** |
-| 7 | Fault lab (10 faults) with diagnosis and recovery | Planned |
+| 7 | Fault lab: 10 injectable faults driving the physics, live readouts, six-part engineering briefing per fault, recovery actions; facility-water plant (dry coolers + chillers), per-pod job model, per-rack/per-server thermal groups, scene markers | **Built** |
 | 8 | 12 curriculum modules, gated exercises, knowledge checks | Planned |
 | 9 | Facility design challenge + engineering report export | Planned |

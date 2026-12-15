@@ -3,6 +3,7 @@ import { useAppStore } from '../store/useAppStore'
 import { TEMP_GRADIENT_CSS } from '../scene/flow'
 import { CoolingPanel } from './CoolingPanel'
 import { PowerPanel } from './PowerPanel'
+import { FaultLab } from './FaultLab'
 
 const LEGEND = [
   ['#6b7078', 'Power busway (glows with load; red = tripped)'],
@@ -18,7 +19,7 @@ const STAGES: [string, boolean][] = [
   ['4 · Thermal / coolant simulation', true],
   ['5 · Electrical infrastructure', true],
   ['6 · Engineering dashboard', true],
-  ['7 · Fault laboratory', false],
+  ['7 · Fault laboratory', true],
   ['8 · Curriculum & assessments', false],
   ['9 · Facility design challenge', false],
 ]
@@ -38,13 +39,19 @@ export function LeftPanel() {
   return (
     <div className="panel absolute z-20 top-17 bottom-3 left-3 flex w-72 flex-col gap-4 overflow-y-auto p-3 text-xs">
       <div className="flex gap-1 rounded border border-white/10 bg-black/20 p-0.5">
-        {(['explore', 'cooling', 'power'] as const).map((t) => (
-          <button key={t} className={`flex-1 rounded py-1 capitalize ${tab === t ? 'bg-cyan-400/15 text-cyan-100' : 'text-slate-400 hover:text-slate-200'}`} onClick={() => setTab(t)}>
+        {(['explore', 'cooling', 'power', 'faults'] as const).map((t) => (
+          <button
+            key={t}
+            className={`flex-1 rounded py-1 capitalize ${tab === t ? (t === 'faults' ? 'bg-red-500/15 text-red-100' : 'bg-cyan-400/15 text-cyan-100') : 'text-slate-400 hover:text-slate-200'}`}
+            onClick={() => setTab(t)}
+          >
             {t}
           </button>
         ))}
       </div>
-      {tab === 'cooling' ? (
+      {tab === 'faults' ? (
+        <FaultLab />
+      ) : tab === 'cooling' ? (
         <CoolingPanel />
       ) : tab === 'power' ? (
         <PowerPanel />

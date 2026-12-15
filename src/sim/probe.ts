@@ -40,7 +40,7 @@ export function readProbe(s: CoolingState, p: Probe): Reading | null {
   if (p.kind === 'pwr') return null
   const water = FLUIDS.water
   if (p.kind === 'main-fws' || p.kind === 'main-fwr') {
-    const t = p.kind === 'main-fws' ? s.params.fwsSupplyC : s.totals.fwsReturnC
+    const t = p.kind === 'main-fws' ? (s.rows[0]?.fws.tIn ?? s.params.fwsSupplyC) : s.totals.fwsReturnC
     const q = s.rows.reduce((a, r) => a + r.loadKw, 0)
     return {
       title: p.kind === 'main-fws' ? 'Facility water supply main' : 'Facility water return main',

@@ -56,11 +56,11 @@ export function Facility() {
         ))}
       </Pickable>
       <Label position={[8.05, 1.7, 2.5]} text="Facility pumps" tone="part" hall />
-      <Pickable label="Trim chiller" onPick={() => inspect('chiller')}>
+      <Pickable label="Trim chillers (2 × 2 MW, lamps show status)" onPick={() => inspect('chiller')}>
         <Box p={[8.3, 0.95, 5.35]} s={[2.6, 1.9, 1.6]} m={M.cabinetLight} shadow />
         <Cyl p={[7.6, 1.2, 5.35]} s={[0.3, 1.8, 0.3]} r={[0, 0, Math.PI / 2]} m={M.steel} />
       </Pickable>
-      <Label position={[8.3, 2.2, 5.35]} text="Trim chiller" tone="part" hall />
+      <Label position={[8.3, 2.2, 5.35]} text="Trim chillers (2)" tone="part" hall />
       <Pickable label="Facility water loop · buffer / expansion tank" onPick={() => inspect('fws-loop')}>
         <Cyl p={[10.3, 1.1, 5.35]} s={[0.45, 2.2, 0.45]} m={M.fws} shadow />
       </Pickable>

@@ -14,7 +14,7 @@ export function AlarmBeacons() {
   const spots = useMemo(() => {
     const m = new Map<string, { pos: [number, number, number]; crit: boolean; unack: boolean }>()
     for (const a of active) {
-      if (a.clearedT !== null || !a.location || a.location.kind === 'power') continue
+      if (a.clearedT !== null || !a.location || a.location.kind === 'power' || a.location.kind === 'plant') continue
       const loc = a.location
       const base = loc.kind === 'rack' ? RACK_BY_ID.get(loc.id) : ROW_ENDS.cdus.find((c) => c.id === loc.id)
       if (!base) continue

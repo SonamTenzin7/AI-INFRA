@@ -8,7 +8,7 @@ import { useAppStore } from '../store/useAppStore'
 import { SimControls } from './SimControls'
 import { RACKS } from '../data/layout'
 import { useSim } from '../sim/engine'
-import { DYN, tankLevel } from '../sim/thermal'
+import { DYN, PLANT, tankLevel } from '../sim/thermal'
 
 export function CoolingPanel() {
   const s = useCooling()
@@ -29,7 +29,8 @@ export function CoolingPanel() {
         </div>
         <Slider label="IT load" unit="%" min={0} max={120} step={5} value={p.itLoadPct} onChange={(v) => set({ itLoadPct: v })} />
         <Slider label="TCS supply setpoint" unit="°C" min={18} max={45} step={0.5} value={p.tcsSupplySetC} onChange={(v) => set({ tcsSupplySetC: v })} />
-        <Slider label="Facility water supply" unit="°C" min={12} max={40} step={0.5} value={p.fwsSupplyC} onChange={(v) => set({ fwsSupplyC: v })} />
+        <Slider label="FWS setpoint" unit="°C" min={12} max={40} step={0.5} value={p.fwsSupplyC} onChange={(v) => set({ fwsSupplyC: v })} />
+        <Slider label="Outdoor air" unit="°C" min={0} max={45} step={1} value={p.ambientC} onChange={(v) => set({ ambientC: v })} />
         <Slider label="Pump speed" unit="%" min={20} max={100} step={1} value={p.pumpSpeedPct} onChange={(v) => set({ pumpSpeedPct: v })} />
         <Slider label="CDU rated capacity" unit="kW" min={400} max={2000} step={50} value={p.cduCapacityKw} onChange={(v) => set({ cduCapacityKw: v })} />
         <label className="flex items-center gap-2">
@@ -118,6 +119,8 @@ export function CoolingPanel() {
         <p className="text-[10px] text-slate-500">Click a row to open its CDU.</p>
       </section>
 
+      <PlantReadout />
+
       <section className="flex flex-col gap-1.5">
         <h3 className="panel-h">Pipe colour = coolant temperature</h3>
         <div className="h-2.5 rounded-sm" style={{ background: TEMP_GRADIENT_CSS }} />
@@ -205,6 +208,37 @@ function LeakTest() {
       )}
       <p className="text-[10px] text-slate-500">
         Assumed: {DYN.tankL} L expansion tank starting at {DYN.tankStartLevel * 100} %, low alarm at {DYN.tankLowLevel * 100} %, pump trip at {DYN.tankTripLevel * 100} %, rope sensor alarms after {DYN.leakDetectL} L. Isolating stops the leak; repair refills the loop and clears the latches.
+      </p>
+    </section>
+  )
+}
+
+/** Facility water plant: dry coolers + trim chillers holding the FWS supply temperature. */
+function PlantReadout() {
+  const pl = useSim((s) => s.snap.plant)
+  const p = useAppStore((s) => s.cooling)
+  const over = pl.tSup - p.fwsSupplyC
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="panel-h">Heat rejection plant (live)</h3>
+      <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+        <span className="text-slate-500">FWS supply / return</span>
+        <span className={`num text-right ${over > 5 ? 'text-red-300' : over > 1.5 ? 'text-amber-300' : ''}`}>
+          {fmt(pl.tSup)} / {fmt(pl.tRet)} °C
+        </span>
+        <span className="text-slate-500">Heat in from CDUs</span>
+        <span className="num text-right">{pl.qInKw.toFixed(0)} kW</span>
+        <span className="text-slate-500">Dry coolers (free)</span>
+        <span className="num text-right">
+          {pl.qFreeKw.toFixed(0)} of {pl.qFreeMaxKw.toFixed(0)} kW
+        </span>
+        <span className="text-slate-500">Chillers</span>
+        <span className={`num text-right ${pl.chAvail < PLANT.chillers ? 'text-amber-300' : ''}`}>
+          {pl.qChKw.toFixed(0)} kW · {pl.chAvail}/{PLANT.chillers} avail
+        </span>
+      </div>
+      <p className="text-[10px] leading-snug text-slate-500">
+        Dry coolers reject UA·(T_return − T_outdoor); chillers trim the rest. Free cooling falls as the outdoor temperature rises. Educational sizing: UA {PLANT.uaDryKwK} kW/K, {PLANT.chillers} × {PLANT.chillerKw} kW chillers.
       </p>
     </section>
   )

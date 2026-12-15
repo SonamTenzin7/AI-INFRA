@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { useAppStore } from '../store/useAppStore'
 import { lpmToMass } from './coolant'
 import { ASSUME, cduDesign, computeCooling, operatingPoint, pumpCurve, type CoolingParams, type CoolingState, type LoopStatus, type RowCooling } from './cooling'
-import { DYN, initSim, resetGpus, stepSim, type RowDyn, type SimEvent, type SimState } from './thermal'
+import { DYN, initSim, resetGpus, stepSim, syncFaults, type JobDyn, type PlantDyn, type RowDyn, type SimEvent, type SimState } from './thermal'
 import { FLUIDS } from './coolant'
 import { initPower, resetBreakers, stepPower, type PowerState } from './power'
 import { ackAlarm, ackAll, conditions, gpuUtilPct, newAlarmState, updateAlarms, type Alarm, type AlarmState } from './alarms'
@@ -45,6 +45,9 @@ export interface Snapshot {
   t: number
   rows: RowDyn[]
   events: SimEvent[]
+  plant: PlantDyn
+  jobs: JobDyn[]
+  netDown: string[]
   power: PowerState
   alarms: { active: Alarm[]; history: Alarm[] }
 }
@@ -64,12 +67,15 @@ interface SimUi {
   ack: (id: string) => void
   ackAll: () => void
   repairLeak: () => void
+  /** clear every injected fault, then run the operator recovery actions */
+  recoverAll: () => void
 }
 
 const HISTORY_MAX = 900
 const TICK_MS = 50
 
 let sim: SimState = initSim(useAppStore.getState().cooling)
+syncFaults(sim, useAppStore.getState().faults)
 let power: PowerState = initPower()
 stepPower(power, sim, useAppStore.getState().cooling, useAppStore.getState().elec, 0)
 let history: Record<string, Sample[]> = {}
@@ -82,8 +88,11 @@ let lastSampleT = -Infinity
 function clone(s: SimState): Snapshot {
   return {
     t: s.t,
-    rows: s.rows.map((r) => ({ ...r, pumps: [{ ...r.pumps[0] }, { ...r.pumps[1] }], groups: r.groups.map((g) => ({ ...g })) })),
+    rows: s.rows.map((r) => ({ ...r, pumps: [{ ...r.pumps[0] }, { ...r.pumps[1] }], groups: r.groups.map((g) => ({ ...g, items: g.items.slice() })) })),
     events: s.events.slice(-60),
+    plant: { ...s.plant },
+    jobs: s.jobs.map((j) => ({ ...j })),
+    netDown: s.netDown.slice(),
     power: structuredClone(power),
     alarms: { active: alarms.active.map((a) => ({ ...a })), history: alarms.history.slice(0, 50) },
   }
@@ -142,8 +151,9 @@ export const useSim = create<SimUi>()((set, get) => ({
   setRunning: (running) => set({ running }),
   setSpeed: (speed) => set({ speed }),
   settle: () => {
-    const { cooling, elec } = useAppStore.getState()
+    const { cooling, elec, faults } = useAppStore.getState()
     sim = initSim(cooling)
+    syncFaults(sim, faults)
     power = initPower()
     stepPower(power, sim, cooling, elec, 0)
     history = {}
@@ -177,6 +187,22 @@ export const useSim = create<SimUi>()((set, get) => ({
     refillLoops(sim)
     set({ snap: clone(sim) })
   },
+  recoverAll: () => {
+    const app = useAppStore.getState()
+    app.clearFaults()
+    app.setCooling({ leakRackId: null })
+    app.setElec({ upsFault: [false, false], upsOutputFail: [false, false] })
+    const { cooling, elec, faults } = useAppStore.getState()
+    syncFaults(sim, faults)
+    refillLoops(sim)
+    // power first so feeds and PSU states are current, then clear latches
+    stepPower(power, sim, cooling, elec, 0)
+    resetBreakers(power, sim)
+    stepPower(power, sim, cooling, elec, 0)
+    for (const r of sim.rows) r.groups.forEach((g, i) => (g.unpowered = power.supply[r.key]?.unpowered[i] ?? g.unpowered))
+    resetGpus(sim)
+    set({ snap: clone(sim) })
+  },
 }))
 
 /* fixed-step loop: `speed` simulated steps of 50 ms per 50 ms of wall time */
@@ -189,11 +215,12 @@ export function startEngine() {
   setInterval(() => {
     const ui = useSim.getState()
     if (!ui.running) return
-    const { cooling: p, elec } = useAppStore.getState()
+    const { cooling: p, elec, faults } = useAppStore.getState()
     const steps = Math.max(1, Math.round((ui.speed * TICK_MS) / 1000 / DYN.stepS))
     for (let i = 0; i < steps; i++) {
+      syncFaults(sim, faults)
       stepPower(power, sim, p, elec, DYN.stepS)
-      stepSim(sim, p, DYN.stepS, power.supply)
+      stepSim(sim, p, DYN.stepS, power.supply, faults)
       if (sim.t - lastAlarmT >= 0.25) {
         const { alarmCfg } = useAppStore.getState()
         updateAlarms(alarms, conditions(sim, power, p, elec, alarmCfg), sim.t, alarmCfg, sim.events)
@@ -212,9 +239,12 @@ function liveRow(steady: RowCooling, d: RowDyn, p: CoolingParams): RowCooling {
   const fl = FLUIDS[p.fluidId]
   const { k } = pumpCurve(designLpm)
   const flow = d.flowLpm
-  const dp = k * flow * flow
+  const dpClean = k * flow * flow
+  // a blocked CDU strainer adds its loss inside the CDU (pump discharge rises, CDU outlet does not)
+  const dpStrainer = k * (d.kMult - 1) * flow * flow
+  const dp = dpClean + dpStrainer
   const running = d.pumps.filter((x) => x.running).length
-  const opFlow = operatingPoint(designLpm, running, p.pumpSpeedPct / 100).flowLpm
+  const opFlow = operatingPoint(designLpm, running, p.pumpSpeedPct / 100, d.kMult).flowLpm
   const spin = opFlow > 0 ? Math.min(1, flow / opFlow) : 0
   const perPump = running > 0 ? flow / running : 0
   const pumpKw = running > 0 ? ((perPump / 60000) * (dp * 1e5)) / ASSUME.pumpEfficiency / 1000 : 0
@@ -224,7 +254,7 @@ function liveRow(steady: RowCooling, d: RowDyn, p: CoolingParams): RowCooling {
   const cT = (lpmToMass(flow, fl.rho) * fl.cp) / 1000
   const cF = (lpmToMass(fwsLpm, 995) * 4180) / 1000
   const cMin = Math.min(cT, cF)
-  const eps = cMin > 0 && d.tR > p.fwsSupplyC ? d.qHxKw / (cMin * (d.tR - p.fwsSupplyC)) : 0
+  const eps = cMin > 0 && d.tR > d.fwsInC ? d.qHxKw / (cMin * (d.tR - d.fwsInC)) : 0
   const util = (d.qLiquidKw / p.cduCapacityKw) * 100
   const status: LoopStatus =
     flow < 1 ? 'no-flow' : d.valve > 0.99 && d.tS > p.tcsSupplySetC + 0.3 ? 'setpoint-lost' : util > 100 ? 'over-capacity' : 'ok'
@@ -252,15 +282,15 @@ function liveRow(steady: RowCooling, d: RowDyn, p: CoolingParams): RowCooling {
     pressure: {
       suction: p0,
       discharge: p0 + dp,
-      cduOut: p0 + dp * (1 - pz.cdu),
-      rackIn: p0 + dp * (1 - pz.cdu - pz.supplyPipe),
-      serverIn: p0 + dp * (1 - pz.cdu - pz.supplyPipe - pz.rackIn),
-      serverOut: p0 + dp * (pz.rackOut + pz.returnPipe),
-      rackOut: p0 + dp * pz.returnPipe,
+      cduOut: p0 + dpClean * (1 - pz.cdu),
+      rackIn: p0 + dpClean * (1 - pz.cdu - pz.supplyPipe),
+      serverIn: p0 + dpClean * (1 - pz.cdu - pz.supplyPipe - pz.rackIn),
+      serverOut: p0 + dpClean * (pz.rackOut + pz.returnPipe),
+      rackOut: p0 + dpClean * pz.returnPipe,
       cduIn: p0,
     },
-    fws: { flowLpm: fwsLpm, maxFlowLpm: fwsMaxLpm, valvePct: d.valve * 100, tIn: p.fwsSupplyC, tOut: d.fwsOutC },
-    hx: { ...steady.hx, effectiveness: eps, ntu: cMin > 0 ? steady.hx.uaKwK / cMin : 0, approachK: d.tS - p.fwsSupplyC },
+    fws: { flowLpm: fwsLpm, maxFlowLpm: fwsMaxLpm, valvePct: d.valve * 100, tIn: d.fwsInC, tOut: d.fwsOutC },
+    hx: { ...steady.hx, uaKwK: steady.hx.uaKwK * d.uaMult, effectiveness: eps, ntu: cMin > 0 ? (steady.hx.uaKwK * d.uaMult) / cMin : 0, approachK: d.tS - d.fwsInC },
     racks: steady.racks.map((r) => ({
       ...r,
       flowLpm: steady.loadKw > 0 ? (flow * r.liquidKw) / steady.loadKw : flow / steady.racks.length,
@@ -268,6 +298,11 @@ function liveRow(steady: RowCooling, d: RowDyn, p: CoolingParams): RowCooling {
       tOut: d.tR,
     })),
   }
+}
+
+/** Hottest group (the one an operator would look at first). */
+function worst<T extends { caseC: number; shutdown: boolean }>(gs: T[]): T | undefined {
+  return gs.reduce<T | undefined>((m, g) => (!m || (g.shutdown && !m.shutdown) || (g.shutdown === m.shutdown && g.caseC > m.caseC) ? g : m), undefined)
 }
 
 let liveCache: { snap: Snapshot; p: CoolingParams; s: CoolingState } | null = null
@@ -286,7 +321,12 @@ export function liveCooling(steady: CoolingState, snap: Snapshot, p: CoolingPara
       gpu: Object.fromEntries(
         snap.rows.map((d) => [
           d.key,
-          Object.fromEntries(d.groups.map((g) => [g.type, { caseC: g.caseC, powerW: g.powerW, throttle: g.throttle, shutdown: g.shutdown, plateLpm: g.plateLpm }])),
+          Object.fromEntries(
+            (['hgx-b200', 'hgx-b300'] as const)
+              .map((t) => [t, worst(d.groups.filter((g) => g.type === t))] as const)
+              .filter(([, g]) => g)
+              .map(([t, g]) => [t, { caseC: g!.caseC, powerW: g!.powerW, throttle: g!.throttle, shutdown: g!.shutdown, plateLpm: g!.plateLpm }]),
+          ),
         ]),
       ),
     },
@@ -297,7 +337,7 @@ export function liveCooling(steady: CoolingState, snap: Snapshot, p: CoolingPara
       liquidKw: rows.reduce((a, r) => a + r.loadKw, 0),
       pumpKw: rows.reduce((a, r) => a + r.pumps.reduce((b, q) => b + q.powerKw, 0), 0),
       fwsFlowLpm: fwsFlow,
-      fwsReturnC: fwsFlow > 0 ? rows.reduce((a, r) => a + r.fws.flowLpm * r.fws.tOut, 0) / fwsFlow : p.fwsSupplyC,
+      fwsReturnC: fwsFlow > 0 ? rows.reduce((a, r) => a + r.fws.flowLpm * r.fws.tOut, 0) / fwsFlow : snap.plant.tSup,
     },
   }
   liveCache = { snap, p, s }

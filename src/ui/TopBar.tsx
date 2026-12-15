@@ -1,6 +1,7 @@
 import { RACK_BY_ID } from '../data/layout'
 import { useAppStore } from '../store/useAppStore'
 import { Annunciator } from './Annunciator'
+import { FAULTS, faultActive } from '../sim/faults'
 
 export function TopBar() {
   const rackId = useAppStore((s) => s.selectedRackId)
@@ -47,6 +48,7 @@ export function TopBar() {
         ))}
       </nav>
       <div className="ml-auto flex items-center gap-1.5">
+        <FaultLabButton />
         <Annunciator />
         <div className="mx-2 h-5 w-px bg-white/10" />
         <span className="panel-h mr-1">Camera</span>
@@ -58,5 +60,21 @@ export function TopBar() {
         </button>
       </div>
     </div>
+  )
+}
+
+function FaultLabButton() {
+  const tab = useAppStore((s) => s.leftTab)
+  const setTab = useAppStore((s) => s.setLeftTab)
+  const n = useAppStore((s) => FAULTS.filter((f) => faultActive(f.id, s.faults, s.cooling, s.elec)).length)
+  const on = tab === 'faults'
+  return (
+    <button
+      className={`btn whitespace-nowrap ${n ? 'border-red-400/50 bg-red-500/15 text-red-100' : on ? 'btn-on' : ''}`}
+      title="Fault laboratory: inject faults and practise diagnosis"
+      onClick={() => setTab(on ? 'explore' : 'faults')}
+    >
+      ⚠ Fault lab{n ? ` · ${n} active` : ''}
+    </button>
   )
 }

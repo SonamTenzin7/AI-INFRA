@@ -37,7 +37,7 @@ export function FlowSync() {
         if (!g) continue
         statusLed(rk, type).color.set(g.shutdown ? LED_COLORS.shutdown : g.throttle < 0.98 ? LED_COLORS.throttle : LED_COLORS.ok)
       }
-    setStream('main:fws', s.params.fwsSupplyC, velocity(s.totals.fwsFlowLpm, id.fwsMain))
+    setStream('main:fws', s.rows[0]?.fws.tIn ?? s.params.fwsSupplyC, velocity(s.totals.fwsFlowLpm, id.fwsMain))
     setStream('main:fwr', s.totals.fwsReturnC, velocity(s.totals.fwsFlowLpm, id.fwsMain))
   }, [s])
   useFrame((_, dt) => {

@@ -57,10 +57,13 @@ describe('transient model', () => {
       if (row(x).groups[0].throttle < 0.9) throttled = true
     })
     expect(throttled).toBe(true)
-    expect(row(s).groups[0].shutdown).toBe(true)
+    // the hottest GPUs shut down first; that removes ranks from the pod's job, which stalls the rest
+    const down = () => s.rows.flatMap((r) => r.groups).filter((g) => g.shutdown)
+    expect(down().length).toBeGreaterThan(0)
+    expect(s.jobs.every((j) => j.state === 'stalled')).toBe(true)
     expect(s.events.some((e) => e.level === 'critical' && e.msg.includes('thermal shutdown'))).toBe(true)
     resetGpus(s)
-    expect(row(s).groups[0].shutdown).toBe(false)
+    expect(down().length).toBe(0)
   })
 
   it('setpoint step: the PI valve brings supply temperature to the new setpoint', () => {

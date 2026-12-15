@@ -7,6 +7,7 @@ import { Facility } from './Facility'
 import { FlowSync } from './FlowSync'
 import { PowerSync } from './PowerSync'
 import { AlarmBeacons } from './AlarmBeacons'
+import { FaultMarkers } from './FaultMarkers'
 import { Hall } from './Hall'
 import { Overhead } from './Overhead'
 import { Rack } from './Rack'
@@ -55,6 +56,7 @@ export function Scene() {
       <FlowSync />
       <PowerSync />
       <AlarmBeacons />
+      <FaultMarkers />
       <Hall />
       <Facility />
       <Overhead />

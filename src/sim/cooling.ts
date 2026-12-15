@@ -61,6 +61,8 @@ export interface CoolingParams {
   leakRackId: string | null
   /** leak rate, L/min */
   leakLpm: number
+  /** outdoor dry-bulb temperature seen by the dry coolers, °C */
+  ambientC: number
 }
 
 export const DEFAULT_COOLING: CoolingParams = {
@@ -76,6 +78,7 @@ export const DEFAULT_COOLING: CoolingParams = {
   cduCapacityKw: 1000,
   leakRackId: null,
   leakLpm: 2,
+  ambientC: 18,
 }
 
 export type LoopStatus = 'ok' | 'over-capacity' | 'setpoint-lost' | 'no-flow'
@@ -181,11 +184,12 @@ export function pumpCurve(designLpm: number) {
 }
 
 /** Operating point of n identical pumps in parallel at speed fraction s. */
-export function operatingPoint(designLpm: number, n: number, s: number) {
+export function operatingPoint(designLpm: number, n: number, s: number, kMult = 1) {
   if (n <= 0 || s <= 0) return { flowLpm: 0, dpBar: 0 }
   const { k, a, h0 } = pumpCurve(designLpm)
-  const flow = Math.sqrt((h0 * s * s) / (k + a / (n * n)))
-  return { flowLpm: flow, dpBar: k * flow * flow }
+  // kMult > 1: extra system resistance (e.g. a blocked strainer) steepens the system curve
+  const flow = Math.sqrt((h0 * s * s) / (k * kMult + a / (n * n)))
+  return { flowLpm: flow, dpBar: k * kMult * flow * flow }
 }
 
 function hxDuty(uaKwK: number, cTcs: number, cFws: number, tHotIn: number, tColdIn: number) {
