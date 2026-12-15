@@ -1,5 +1,5 @@
 import { fmt } from '../sim/probe'
-import { useCooling } from '../sim/useCooling'
+import { useCooling, useSteadyCooling } from '../sim/useCooling'
 import { useAppStore } from '../store/useAppStore'
 import { Big } from './ProbeCard'
 
@@ -22,6 +22,8 @@ const STATUS = {
 export function CduPanel({ rowKey }: { rowKey: string }) {
   const s = useCooling()
   const r = s.byRow[rowKey]
+  const st = useSteadyCooling().byRow[rowKey]
+  const to = (v: number, d = 1) => `settles at ${fmt(v, d)}`
   const open = useAppStore((st) => st.cduOpen)
   const toggle = useAppStore((st) => st.toggleCduDoor)
   const inspect = useAppStore((st) => st.inspect)
@@ -49,11 +51,11 @@ export function CduPanel({ rowKey }: { rowKey: string }) {
         <Big label="Utilisation" value={`${r.utilPct.toFixed(0)} %`} tone={r.utilPct > 100 ? 'crit' : r.utilPct > 90 ? 'warn' : undefined} />
       </div>
 
-      <h4 className="panel-h mt-3 mb-1">Technology cooling system (secondary)</h4>
+      <h4 className="panel-h mt-3 mb-1">Technology cooling system (secondary) · live</h4>
       <div className="grid grid-cols-3 gap-2">
-        <Big label="Supply" value={`${fmt(r.tSupply)} °C`} sub={`setpoint ${s.params.tcsSupplySetC} °C`} tone={!r.setpointHeld ? 'warn' : undefined} />
-        <Big label="Return" value={`${fmt(r.tReturn)} °C`} />
-        <Big label="ΔT" value={`${fmt(r.deltaT)} K`} />
+        <Big label="Supply" value={`${fmt(r.tSupply)} °C`} sub={`setpoint ${s.params.tcsSupplySetC} · ${to(st.tSupply)}`} tone={!r.setpointHeld ? 'warn' : undefined} />
+        <Big label="Return" value={`${fmt(r.tReturn)} °C`} sub={to(st.tReturn)} />
+        <Big label="ΔT" value={`${fmt(r.deltaT)} K`} sub={to(st.deltaT)} />
         <Big label="Flow" value={`${r.flowLpm.toFixed(0)} L/min`} sub={`design ${r.designFlowLpm.toFixed(0)}`} tone={r.flowLpm === 0 ? 'crit' : undefined} />
         <Big label="Pump Δp" value={`${r.dpBar.toFixed(2)} bar`} />
         <Big label="Discharge" value={`${r.pressure.discharge.toFixed(2)} bar(g)`} sub={`suction ${r.pressure.suction.toFixed(1)}`} />
@@ -89,7 +91,7 @@ export function CduPanel({ rowKey }: { rowKey: string }) {
       <div className="grid grid-cols-3 gap-2">
         <Big label="FWS in → out" value={`${fmt(r.fws.tIn)} → ${fmt(r.fws.tOut)} °C`} />
         <Big label="FWS flow" value={`${r.fws.flowLpm.toFixed(0)} L/min`} />
-        <Big label="Valve" value={`${r.fws.valvePct.toFixed(0)} %`} tone={r.fws.valvePct > 99 ? 'warn' : undefined} />
+        <Big label="Valve" value={`${r.fws.valvePct.toFixed(0)} %`} sub={to(st.fws.valvePct, 0)} tone={r.fws.valvePct > 99 ? 'warn' : undefined} />
         <Big label="Approach" value={`${fmt(r.hx.approachK)} K`} sub="TCS sup − FWS sup" />
         <Big label="Effectiveness ε" value={r.hx.effectiveness.toFixed(2)} sub={`NTU ${r.hx.ntu.toFixed(2)}`} />
         <Big label="UA" value={`${r.hx.uaKwK.toFixed(0)} kW/K`} sub="calibrated" />

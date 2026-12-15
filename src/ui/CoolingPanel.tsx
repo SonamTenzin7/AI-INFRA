@@ -4,6 +4,7 @@ import { fmt } from '../sim/probe'
 import { useCooling } from '../sim/useCooling'
 import { TEMP_GRADIENT_CSS } from '../scene/flow'
 import { useAppStore } from '../store/useAppStore'
+import { SimControls } from './SimControls'
 
 export function CoolingPanel() {
   const s = useCooling()
@@ -14,6 +15,7 @@ export function CoolingPanel() {
 
   return (
     <div className="flex flex-col gap-4">
+      <SimControls />
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <h3 className="panel-h">Operating conditions</h3>
@@ -58,11 +60,17 @@ export function CoolingPanel() {
             Run both pumps
           </button>
         </div>
+        <Slider label="GPU throttle at" unit="°C" min={60} max={100} step={1} value={p.gpuThrottleC} onChange={(v) => set({ gpuThrottleC: Math.min(v, p.gpuShutdownC - 1) })} />
+        <Slider label="GPU shutdown at" unit="°C" min={65} max={110} step={1} value={p.gpuShutdownC} onChange={(v) => set({ gpuShutdownC: Math.max(v, p.gpuThrottleC + 1) })} />
+        <p className="text-[10px] text-slate-500">
+          The GPU throttle and shutdown temperatures are educational assumptions: NVIDIA's actual slowdown and shutdown limits are not modelled. Changes take effect over time; watch
+          the chart above.
+        </p>
         <p className="text-[10px] text-slate-500">Applies to all four CDUs. Pump A is duty and pump B is standby; B starts automatically if A fails.</p>
       </section>
 
       <section className="flex flex-col gap-1.5">
-        <h3 className="panel-h">Loops · steady state</h3>
+        <h3 className="panel-h">Loops · live</h3>
         <table className="w-full text-[11px]">
           <thead className="text-left text-slate-500">
             <tr>
@@ -119,8 +127,8 @@ export function CoolingPanel() {
 
       <section className="rounded border border-white/10 bg-black/20 p-2 text-[10px] leading-snug text-slate-500">
         <b className="text-slate-400">Model scope:</b> steady state only. Simplifications: balanced flow, no elevation head, constant fluid properties. Assumptions: UA calibrated
-        to a {ASSUME.ratedApproachK} K approach at rated duty, pump curve shutoff {ASSUME.shutoffHeadBar} bar, system Δp {ASSUME.designDpBar} bar at design flow. How quickly
-        temperatures change after a fault is modelled in Stage 4. Use OEM CDU and cold-plate data for design.
+        to a {ASSUME.ratedApproachK} K approach at rated duty, pump curve shutoff {ASSUME.shutoffHeadBar} bar, system Δp {ASSUME.designDpBar} bar at design flow. Also assumed: 400 L loop inventory, 600 J/K per GPU,
+        5 s pump failover. Use OEM CDU and cold-plate data for design.
       </section>
     </div>
   )

@@ -48,7 +48,7 @@ export function readProbe(s: CoolingState, p: Probe): Reading | null {
   const fl = s.fluid
   const base = { fluid: fl.name, notes: [] as string[] }
   const noFlow = row.status === 'no-flow'
-  if (noFlow) base.notes.push('No TCS flow: there is no steady state. Temperatures keep rising until the GPUs throttle or shut down (the transient response is modelled in Stage 4).')
+  if (noFlow) base.notes.push('No TCS flow: there is no steady state. Coolant temperatures climb and the GPUs throttle, then shut down. Watch it happen in the Cooling tab chart.')
   if (row.status === 'setpoint-lost') base.notes.push(`The CDU cannot hold its ${s.params.tcsSupplySetC} °C setpoint with the FWS valve fully open, so the supply temperature has drifted up.`)
 
   switch (p.kind) {
@@ -138,8 +138,11 @@ export function readProbe(s: CoolingState, p: Probe): Reading | null {
             ['GPU power (at IT load)', `${g.powerW.toFixed(0)} W`],
             ['Plate thermal resistance', `${Number.isFinite(g.rthKW) ? g.rthKW.toFixed(4) : '∞'} K/W (assumption)`],
             ['Estimated GPU case temperature', `${fmt(g.caseC)} °C`],
+            ...(g.throttle !== undefined
+              ? ([['Clock state', g.shutdown ? 'SHUT DOWN (thermal protection)' : g.throttle < 0.98 ? `throttled to ${(g.throttle * 100).toFixed(0)} %` : 'full clocks']] as [string, string][])
+              : []),
           ],
-          notes: [...base.notes, 'Case temperature = mean coolant temperature + P × R_th. R_th scales as flow^-0.8 from 0.02 K/W at 2 L/min. Both values are educational assumptions; use the OEM thermal specification for design.'],
+          notes: [...base.notes, (s.live ? 'Live transient value: the GPU node heats and cools with its own heat capacity (600 J/K, assumption). ' : '') + 'At steady state, case temperature = mean coolant temperature + P × R_th. R_th scales as flow^-0.8 from 0.02 K/W at 2 L/min. Both values are educational assumptions; use the OEM thermal specification for design.'],
         }
       }
       const sup = p.kind === 'srv-sup'

@@ -10,6 +10,8 @@ import { M } from './materials'
 import { Pickable } from './Pickable'
 import { Box, damp } from './prims'
 import { ServerInternals } from './ServerInternals'
+import { statusLed } from './flow'
+import { rowKeyOf } from '../sim/cooling'
 
 interface Props {
   rack: RackDef
@@ -86,7 +88,7 @@ export function RackItemView({ rack, item, selected, doorOpen }: Props) {
         {/* front bezel */}
         <Box p={[0, 0, fz]} s={[SERVER_W + 0.02, h, 0.012]} m={M.bezel} />
         <Box p={[-SERVER_W / 2 + 0.004, 0, fz + 0.007]} s={[0.006, h * 0.8, 0.003]} m={server ? accent : M.ledBlue} deco />
-        <Box p={[SERVER_W / 2 - 0.01, h / 2 - 0.012, fz + 0.007]} s={[0.006, 0.006, 0.003]} m={M.ledGreen} deco />
+        <Box p={[SERVER_W / 2 - 0.01, h / 2 - 0.012, fz + 0.007]} s={[0.01, 0.008, 0.003]} m={server ? statusLed(rowKeyOf(rack), item.type) : M.ledGreen} deco />
         {selected &&
           (server ? (
             <>

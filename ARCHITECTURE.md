@@ -43,7 +43,8 @@ src/
     cooling.ts       steady-state loop model: pump/system curves, ε-NTU CDU HX, pressures, per-rack/server/GPU flows (+ tests)
     probe.ts         coolant readings at any clicked pipe / cold plate / CDU
     useCooling.ts    memoised model shared by the scene and the UI
-    (Stage 4) thermal.ts   transient lumped-capacitance GPU/cold-plate model
+    thermal.ts       transient lumped-capacitance loop + GPU model (+ tests)
+    engine.ts        real-time runner, history, live merge into the CoolingState shape
     (Stage 5) power.ts     power-chain model (utility → PSU), UPS state machine
     (Stage 7) faults.ts    fault injection and propagation
   store/
@@ -108,7 +109,7 @@ Hall (orbit or walk)
 | 1 | Hall environment, orbit + walk cameras, WASD, picking, zone labels | **Built** |
 | 2 | Racks, B200/B300 HGX servers, door → pull-out → open chassis → inspect, knowledge base, spec comparison, rack budget, bookmarks | **Built** |
 | 3 | Liquid-cooling architecture: CDUs you can open (HX, N+1 pumps, filter, tank, valve), flow-shaded TCS/FWS loops with chevrons that move at the computed velocity and colour by temperature, pipe probes, steady-state loop model and controls | **Built** |
-| 4 | Transient thermal solver (lumped capacitance), GPU throttling, live response to pump trips and load steps | Next |
+| 4 | Transient thermal solver (lumped capacitance, 50 ms fixed step, 1×/10×/60×), pump spin-down and 5 s failover, PI-controlled FWS valve, GPU throttling and latched shutdown, live 3D/probes/panels, event log and live charts | **Built** |
 | 5 | Power chain model + scene (utility → GPU), UPS events | Planned |
 | 6 | Dashboard, Recharts time series, alerts with warning/critical levels, rack configurator | Planned |
 | 7 | Fault lab (10 faults) with diagnosis and recovery | Planned |

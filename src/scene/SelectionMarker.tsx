@@ -30,6 +30,7 @@ export function SelectionMarker() {
         text={rack ? `Rack ${rack.label}` : ''}
         sub={doorOpen ? 'click a server to slide it out' : 'click the door to open'}
         force={!!rack}
+        hidden={!rack}
         tone="part"
       />
     </group>

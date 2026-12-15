@@ -14,7 +14,7 @@ const STAGES: [string, boolean][] = [
   ['1 · Environment & cameras', true],
   ['2 · Racks & GPU servers', true],
   ['3 · Liquid-cooling architecture', true],
-  ['4 · Thermal / coolant simulation', false],
+  ['4 · Thermal / coolant simulation', true],
   ['5 · Electrical infrastructure', false],
   ['6 · Engineering dashboard', false],
   ['7 · Fault laboratory', false],

@@ -136,3 +136,16 @@ export function tempColor(tC: number): THREE.Color {
 }
 
 export const TEMP_GRADIENT_CSS = `linear-gradient(90deg, ${TEMP_STOPS.map(([t, c]) => `${c} ${((t - 20) / 30) * 100}%`).join(', ')})`
+
+/* ───────── server status LEDs (one material per row × server type) ───────── */
+const leds = new Map<string, THREE.MeshBasicMaterial>()
+export const LED_COLORS = { ok: '#3cff8a', throttle: '#ffb347', shutdown: '#ff3b30' }
+export function statusLed(rowKey: string, type: string) {
+  const k = `${rowKey}|${type}`
+  let m = leds.get(k)
+  if (!m) {
+    m = new THREE.MeshBasicMaterial({ color: LED_COLORS.ok })
+    leds.set(k, m)
+  }
+  return m
+}

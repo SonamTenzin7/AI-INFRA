@@ -4,7 +4,7 @@ import { RACKS } from '../data/layout'
 import { isServer } from '../sim/rack'
 import { ASSUME, velocity } from '../sim/cooling'
 import { useCooling } from '../sim/useCooling'
-import { flowClock, setStream } from './flow'
+import { LED_COLORS, flowClock, setStream, statusLed } from './flow'
 
 const SERVERS_PER_ROW: Record<string, number> = {}
 for (const r of RACKS) {
@@ -32,6 +32,11 @@ export function FlowSync() {
       setStream(`${k}:fws`, r.fws.tIn, velocity(r.fws.flowLpm, id.fwsBranch))
       setStream(`${k}:fwr`, r.fws.tOut, velocity(r.fws.flowLpm, id.fwsBranch))
     }
+    for (const [rk, groups] of Object.entries(s.live?.gpu ?? {}))
+      for (const [type, g] of Object.entries(groups)) {
+        if (!g) continue
+        statusLed(rk, type).color.set(g.shutdown ? LED_COLORS.shutdown : g.throttle < 0.98 ? LED_COLORS.throttle : LED_COLORS.ok)
+      }
     setStream('main:fws', s.params.fwsSupplyC, velocity(s.totals.fwsFlowLpm, id.fwsMain))
     setStream('main:fwr', s.totals.fwsReturnC, velocity(s.totals.fwsFlowLpm, id.fwsMain))
   }, [s])

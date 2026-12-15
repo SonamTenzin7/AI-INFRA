@@ -121,7 +121,7 @@ export function ServerInternals({ rack, item, h, open }: { rack: RackDef; item: 
                 ))}
               </Pickable>
               <Pickable
-                label={`GPU ${n} · cold plate · ${Number.isFinite(caseC) ? `~${caseC.toFixed(0)} °C case` : 'no coolant flow'}`}
+                label={`GPU ${n} · cold plate · ${Number.isFinite(caseC) ? `~${caseC.toFixed(0)} °C case` : 'no coolant flow'}${sc?.gpus[0]?.shutdown ? ' · SHUT DOWN' : (sc?.gpus[0]?.throttle ?? 1) < 0.98 ? ' · THROTTLING' : ''}`}
                 onPick={() => inspect('gpu-cold-plate', ctx(`GPU ${n} cold plate`), probe('gpu-plate', n))}
               >
                 <Box p={[0, y0 + 0.009 + 0.01, 0.005]} s={[0.078, 0.02, 0.105]} m={plateHeat} shadow />

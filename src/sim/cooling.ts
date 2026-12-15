@@ -53,9 +53,15 @@ export interface CoolingParams {
   pumpAvail: [boolean, boolean]
   runBoth: boolean
   cduCapacityKw: number
+  /** GPU case temperature where clocks start to be reduced (educational assumption) */
+  gpuThrottleC: number
+  /** GPU case temperature that triggers a protective shutdown (educational assumption) */
+  gpuShutdownC: number
 }
 
 export const DEFAULT_COOLING: CoolingParams = {
+  gpuThrottleC: 85,
+  gpuShutdownC: 95,
   fluidId: 'pg25',
   itLoadPct: 100,
   tcsSupplySetC: 30,
@@ -121,7 +127,17 @@ export interface RowCooling {
   racks: RackCooling[]
 }
 
+export interface GpuLive {
+  caseC: number
+  powerW: number
+  throttle: number
+  shutdown: boolean
+  plateLpm: number
+}
+
 export interface CoolingState {
+  /** present when values come from the transient simulation */
+  live?: { t: number; gpu: Record<string, Partial<Record<'hgx-b200' | 'hgx-b300', GpuLive>>> }
   params: CoolingParams
   fluid: Fluid
   rows: RowCooling[]
@@ -181,6 +197,24 @@ export function serverLiquidKw(type: 'hgx-b200' | 'hgx-b300', loadPct: number) {
   return s.maxPowerKw.kw * s.liquidFraction.f * (loadPct / 100)
 }
 
+/** CDU rating → design TCS flow, max FWS flow and heat-exchanger UA (calibration, see ASSUME). */
+export function cduDesign(params: Pick<CoolingParams, 'cduCapacityKw' | 'fluidId'>) {
+  const fluid = FLUIDS[params.fluidId]
+  const cap = params.cduCapacityKw
+  const dTd = ASSUME.designDeltaTK
+  const designLpm = ((cap * 1000) / (fluid.cp * dTd) / fluid.rho) * 60000
+  const fwsMaxLpm = ((cap * 1000) / (WATER.cp * dTd) / WATER.rho) * 60000
+  const c = cap / dTd // kW/K on each side at rating
+  const epsRated = cap / (c * (ASSUME.ratedApproachK + dTd))
+  const uaKwK = ntuFromEffectiveness(Math.min(epsRated, 0.98), 1) * c
+  return { designLpm, fwsMaxLpm, uaKwK }
+}
+
+/** Heat-exchanger duty for given capacity rates (kW/K) and inlet temperatures. */
+export function hxDutyKw(uaKwK: number, cTcs: number, cFws: number, tHotIn: number, tColdIn: number) {
+  return hxDuty(uaKwK, cTcs, cFws, tHotIn, tColdIn)
+}
+
 /* ───────── main solver ───────── */
 
 export function computeCooling(params: CoolingParams): CoolingState {
@@ -188,15 +222,9 @@ export function computeCooling(params: CoolingParams): CoolingState {
   const load = params.itLoadPct / 100
   const rows: RowCooling[] = []
 
-  // CDU rating → design flows and heat-exchanger UA (calibration, see ASSUME)
   const cap = params.cduCapacityKw
   const dTd = ASSUME.designDeltaTK
-  const designLpm = (cap * 1000) / (fluid.cp * dTd) / fluid.rho * 60000
-  const fwsMaxLpm = (cap * 1000) / (WATER.cp * dTd) / WATER.rho * 60000
-  const cT = (cap / dTd) // kW/K at rating on TCS side
-  const cF = (cap / dTd) // kW/K at rating on FWS side
-  const epsRated = cap / (Math.min(cT, cF) * (ASSUME.ratedApproachK + dTd))
-  const uaKwK = ntuFromEffectiveness(Math.min(epsRated, 0.98), Math.min(cT, cF) / Math.max(cT, cF)) * Math.min(cT, cF)
+  const { designLpm, fwsMaxLpm, uaKwK } = cduDesign(params)
 
   for (const pod of [1, 2]) {
     for (const row of ['A', 'B'] as const) {
@@ -360,6 +388,9 @@ export interface GpuCooling {
   tCoolantOut: number
   caseC: number
   rthKW: number
+  /** 1 = full clocks; < 1 = thermally throttled (transient sim only) */
+  throttle?: number
+  shutdown?: boolean
 }
 
 export interface ServerCooling {
@@ -384,6 +415,23 @@ export function serverCooling(state: CoolingState, rack: RackDef, item: RackItem
   const flow = row.loadKw > 0 ? (row.flowLpm * q) / row.loadKw : 0
   const gpuW = sys.gpuTdpW.w * (state.params.itLoadPct / 100)
   const plateLpm = q > 0 ? (flow * gpuW) / 1000 / q : 0
+  const live = state.live?.gpu[rowKeyOf(rack)]?.[item.type]
+  if (live) {
+    const rth = live.plateLpm > 0 ? Math.min(ASSUME.plateRthKW * Math.pow(live.plateLpm / ASSUME.plateRefLpm, -0.8), 0.5) : 0.5
+    const gpusLive: GpuCooling[] = Array.from({ length: sys.gpus }, (_, i) => ({
+      index: i,
+      powerW: live.powerW,
+      plateLpm: live.plateLpm,
+      plateVelocity: velocity(live.plateLpm, ASSUME.pipeId.plate),
+      tCoolantIn: row.tSupply,
+      tCoolantOut: row.tReturn,
+      caseC: live.caseC,
+      rthKW: rth,
+      throttle: live.throttle,
+      shutdown: live.shutdown,
+    }))
+    return { liquidKw: q, flowLpm: flow, tIn: row.tSupply, tOut: row.tReturn, pIn: row.pressure.serverIn, pOut: row.pressure.serverOut, gpus: gpusLive }
+  }
   const gpus: GpuCooling[] = Array.from({ length: sys.gpus }, (_, i) => {
     const rth = plateLpm > 0 ? ASSUME.plateRthKW * Math.pow(plateLpm / ASSUME.plateRefLpm, -0.8) : Infinity
     const tOut = row.tSupply + row.deltaT
