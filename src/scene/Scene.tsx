@@ -23,15 +23,15 @@ export function Scene() {
       shadows
       dpr={dpr}
       camera={{ position: HALL_SHOT.pos, fov: 50, near: 0.03, far: 200 }}
-      gl={{ antialias: true, powerPreference: 'high-performance', toneMappingExposure: 1.05 }}
+      gl={{ antialias: true, powerPreference: 'high-performance', toneMappingExposure: 1.0 }}
     >
       <PerformanceMonitor onIncline={() => setDpr(1.75)} onDecline={() => setDpr(1)} />
-      {/* bright, evenly lit white space, like a real data hall under LED troffers */}
-      <color attach="background" args={['#e4e8ec']} />
-      <fog attach="fog" args={['#e4e8ec', 34, 85]} />
+      {/* evenly lit hall under LED troffers; light surroundings, dark floor, so equipment reads clearly */}
+      <color attach="background" args={['#c9ced4']} />
+      <fog attach="fog" args={['#c9ced4', 34, 85]} />
 
-      <ambientLight intensity={0.55} />
-      <hemisphereLight args={['#ffffff', '#a9b1ba', 1.0]} />
+      <ambientLight intensity={0.3} />
+      <hemisphereLight args={['#ffffff', '#4a5057', 0.75]} />
       <directionalLight
         castShadow
         position={[8, 20, 10]}
@@ -48,14 +48,14 @@ export function Scene() {
       />
       {/* aisle lighting under the cold-aisle containment roofs */}
       {[-3, 3].flatMap((z) =>
-        [-2.4, 0, 2.4].map((x) => <pointLight key={`${x}${z}`} position={[x, 2.1, z]} intensity={2.4} distance={4.5} decay={1.6} color="#f4f8ff" />),
+        [-2.4, 0, 2.4].map((x) => <pointLight key={`${x}${z}`} position={[x, 2.1, z]} intensity={1.4} distance={4.5} decay={1.6} color="#f4f8ff" />),
       )}
 
       {/* local reflection environment — a ceiling of LED panels, no network download */}
       <Environment resolution={128} frames={1}>
-        <color attach="background" args={['#d9dee3']} />
+        <color attach="background" args={['#4a5057']} />
         {[-6, -3, 0, 3, 6].map((z) => (
-          <Lightformer key={z} intensity={2.4} position={[0, 6, z]} rotation-x={Math.PI / 2} scale={[18, 0.6, 1]} />
+          <Lightformer key={z} intensity={1.6} position={[0, 6, z]} rotation-x={Math.PI / 2} scale={[18, 0.6, 1]} />
         ))}
         <Lightformer intensity={0.9} position={[-12, 3, 0]} rotation-y={Math.PI / 2} scale={[20, 4, 1]} color="#eef4ff" />
         <Lightformer intensity={0.7} position={[12, 3, 0]} rotation-y={-Math.PI / 2} scale={[20, 4, 1]} color="#fff4e6" />

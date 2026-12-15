@@ -782,7 +782,7 @@ export const M6: Module = {
       h: 'Inside the CDU',
       p: [
         'A CDU holds a plate heat exchanger, two pumps (duty + standby, N+1), a strainer/filter, an expansion tank, a facility-water control valve, sensors (temperature, pressure, flow, level) and a controller.',
-        'Open any CDU in the 3D view (click the white cabinet at a row end, then Open door) and click each part.',
+        'Open any CDU in the 3D view (click the cabinet at a row end, then Open door) and click each part.',
       ],
     },
     {

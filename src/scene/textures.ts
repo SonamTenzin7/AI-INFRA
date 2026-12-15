@@ -18,26 +18,26 @@ function canvasTex(size: number, draw: (g: CanvasRenderingContext2D, s: number) 
 
 /** Solid raised-floor tile: high-pressure laminate with a dark edge trim. */
 function solidTile(g: CanvasRenderingContext2D, s: number) {
-  g.fillStyle = '#dfe2e5'
+  g.fillStyle = '#3a4047'
   g.fillRect(0, 0, s, s)
   // faint laminate speckle
   for (let i = 0; i < 900; i++) {
-    g.fillStyle = `rgba(90,100,110,${Math.random() * 0.05})`
+    g.fillStyle = `rgba(200,210,220,${Math.random() * 0.04})`
     g.fillRect(Math.random() * s, Math.random() * s, 1.5, 1.5)
   }
-  g.strokeStyle = '#9aa2ab'
+  g.strokeStyle = '#1c1f23'
   g.lineWidth = 3
   g.strokeRect(1.5, 1.5, s - 3, s - 3)
-  g.strokeStyle = 'rgba(255,255,255,0.6)'
+  g.strokeStyle = 'rgba(255,255,255,0.08)'
   g.lineWidth = 1
   g.strokeRect(4, 4, s - 8, s - 8)
 }
 
 /** Perforated (25 % open) supply tile for the cold aisles. */
 function perfTile(g: CanvasRenderingContext2D, s: number) {
-  g.fillStyle = '#cfd4d9'
+  g.fillStyle = '#4b525a'
   g.fillRect(0, 0, s, s)
-  g.fillStyle = '#7e8892'
+  g.fillStyle = '#0f1113'
   const n = 14
   const pad = s * 0.08
   const step = (s - 2 * pad) / n
@@ -47,17 +47,17 @@ function perfTile(g: CanvasRenderingContext2D, s: number) {
       g.arc(pad + (i + 0.5) * step, pad + (j + 0.5) * step, step * 0.28, 0, Math.PI * 2)
       g.fill()
     }
-  g.strokeStyle = '#9aa2ab'
+  g.strokeStyle = '#131518'
   g.lineWidth = 3
   g.strokeRect(1.5, 1.5, s - 3, s - 3)
 }
 
 /** Sealed concrete / epoxy for plant rooms. */
 function epoxy(g: CanvasRenderingContext2D, s: number) {
-  g.fillStyle = '#c3c8cd'
+  g.fillStyle = '#474d54'
   g.fillRect(0, 0, s, s)
   for (let i = 0; i < 2500; i++) {
-    g.fillStyle = `rgba(70,80,90,${Math.random() * 0.06})`
+    g.fillStyle = `rgba(210,215,220,${Math.random() * 0.05})`
     g.fillRect(Math.random() * s, Math.random() * s, 2, 2)
   }
 }

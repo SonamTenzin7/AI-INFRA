@@ -93,7 +93,7 @@ export function LeftPanel() {
             </>
           )}
         </ul>
-        <p className="text-slate-500">Click a rack → door → server → top cover to explore inside. Click a CDU (white cabinet at the row end) or any pipe to inspect the coolant. Click busways, rack PDUs or electrical-room equipment for live power values.</p>
+        <p className="text-slate-500">Click a rack → door → server → top cover to explore inside. Click a CDU (cabinet at the row end) or any pipe to inspect the coolant. Click busways, rack PDUs or electrical-room equipment for live power values.</p>
       </section>
 
       <section className="flex flex-col gap-1.5">

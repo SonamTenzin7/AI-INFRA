@@ -5,10 +5,10 @@ const std = (color: string, roughness = 0.6, metalness = 0.2, extra: THREE.MeshS
 
 /** Shared materials — one GPU program/uniform set each, reused across thousands of meshes. */
 export const M = {
-  slab: std('#c3c8cd', 0.85, 0.05),
-  yard: std('#a9adb1', 0.95, 0),
-  concrete: std('#b8bcc1', 0.9, 0.05),
-  wall: std('#f2f4f6', 0.8, 0, { transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }),
+  slab: std('#474d54', 0.85, 0.05),
+  yard: std('#9aa1a8', 0.95, 0),
+  concrete: std('#7d848b', 0.9, 0.05),
+  wall: std('#c7ccd2', 0.8, 0, { transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),
   glass: std('#d6e7f5', 0.05, 0.1, { transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
   rackFrame: std('#1c1e22', 0.55, 0.35),
   rackPanel: std('#24272c', 0.62, 0.3),
@@ -35,18 +35,18 @@ export const M = {
   fwr: std('#c9822b', 0.4, 0.3),
   busway: std('#8d939b', 0.4, 0.7),
   tray: std('#e2b52b', 0.5, 0.2),
-  cabinet: std('#c9cdd1', 0.55, 0.25),
-  cabinetLight: std('#eceef1', 0.5, 0.15),
+  cabinet: std('#6c747c', 0.5, 0.35),
+  cabinetLight: std('#8b939b', 0.5, 0.3),
   equipmentGreen: std('#4f6b57', 0.6, 0.3),
-  steel: std('#a3aab2', 0.35, 0.75),
+  steel: std('#8a929b', 0.4, 0.7),
   ledGreen: new THREE.MeshBasicMaterial({ color: '#3cff8a' }),
   ledBlue: new THREE.MeshBasicMaterial({ color: '#4fb3ff' }),
   ledAmber: new THREE.MeshBasicMaterial({ color: '#ffb347' }),
   screen: new THREE.MeshBasicMaterial({ color: '#0d3b52' }),
   ceilingLight: new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
-  /** white painted structure: wall bases, columns, ceiling grid */
-  paint: std('#f1f3f5', 0.85, 0),
-  skirting: std('#8e959c', 0.7, 0.1),
+  /** dark painted structure: columns, ceiling grid */
+  paint: std('#8c939a', 0.8, 0.1),
+  skirting: std('#1c1f23', 0.7, 0.1),
   accentB200: new THREE.MeshBasicMaterial({ color: '#3fb6a8' }),
   accentB300: new THREE.MeshBasicMaterial({ color: '#d9a441' }),
 }
