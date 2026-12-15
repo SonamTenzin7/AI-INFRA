@@ -1,0 +1,110 @@
+# AI Data Centre Engineering Simulator — Architecture
+
+## 1. Goals that shape the architecture
+
+1. **The 3D scene is the main surface for learning.** Panels explain what is in the scene. They do not replace it.
+2. **One source of truth for physics.** Every number shown on screen (temperatures, flows, kW) comes from pure TypeScript functions in `src/sim/`. The same functions drive the 3D visuals, the dashboard and the calculator. Nothing is animated at random.
+3. **Hardware numbers can be traced to a source.** Each hardware value in `src/data/hardware.ts` has a `status`:
+   - `datasheet`: from an NVIDIA product page or datasheet.
+   - `reported`: from public NVIDIA or OEM statements; check it against the current datasheet.
+   - `assumption`: an educational assumption, shown with a badge in the UI.
+4. **Educational models are labelled as simplified.** The UI always separates them from OEM-certified engineering calculations.
+
+## 2. Technology
+
+| Concern | Choice | Reason |
+|---|---|---|
+| Build | Vite + React 19 + TypeScript | Fast HMR, strict types |
+| 3D | three.js + React Three Fiber + Drei | Declarative scene graph; OrbitControls / PointerLockControls / Html / Lightformer |
+| State | Zustand (+ `persist` for bookmarks and progress) | Shared between the scene and the DOM UI without React context churn |
+| UI | Tailwind CSS v4 | Dense, dark, engineering-style panels |
+| Charts | Recharts (Stage 6) | Live time-series |
+| Tests | Vitest | Physics and budget functions are pure and unit-tested |
+| Renderer | WebGL2 now; WebGPU opt-in later | Drei helpers depend on WebGL. A WebGPU path (`three/webgpu`) is planned as an opt-in flag once the scene uses only node-compatible materials. |
+
+**Performance on Apple Silicon:**
+- Geometries and materials are shared, so the GPU holds one copy of each.
+- Level of detail: only the selected rack renders detailed server faces, and only the pulled-out server renders its internals.
+- One shadow-casting light. Decorative meshes have `raycast` disabled.
+- DPR is capped at 1.75.
+- The environment lighting is generated locally from Lightformers, so no HDR file is downloaded.
+
+## 3. Folder and component hierarchy
+
+```
+src/
+  data/
+    hardware.ts      B200 / B300 system specs, each with status and source
+    knowledge.ts     Component knowledge base: what / why / interactions / engineering
+    layout.ts        Hall layout: pods, rows, racks, rack items, camera framings, collision boxes
+  sim/
+    coolant.ts       Q = ṁ·cp·ΔT, fluid properties, flow and ΔT solvers (+ tests)
+    rack.ts          Rack budget: power, GPUs, heat split liquid/air, flow requirement (+ tests)
+    (Stage 4) thermal.ts   transient lumped-capacitance GPU/cold-plate model
+    (Stage 5) power.ts     power-chain model (utility → PSU), UPS state machine
+    (Stage 7) faults.ts    fault injection and propagation
+  store/
+    useAppStore.ts   camera mode, selection, rack/server interaction state, bookmarks
+  scene/
+    Scene.tsx        <Canvas>, lights, environment, fog
+    CameraRig.tsx    orbit + WASD, first-person walk with collision, smooth camera moves
+    WalkPicker.tsx   centre-screen picking while the pointer is locked
+    Hall.tsx         floor, walls, containment, ceiling lights, zone labels
+    Rack.tsx         rack frame, door, rear manifolds, rack PDUs, item faces
+    RackItem.tsx     server / switch faces; slides out on rails
+    ServerInternals.tsx  HGX baseboard, GPU modules + cold plates, NVSwitch, CPUs, DIMMs,
+                         NVMe, NICs, PSUs, fans, internal coolant tubing, quick-disconnects
+    Facility.tsx     in-row CDUs, network racks, electrical room, mechanical room, utility yard
+    Overhead.tsx     TCS supply/return headers, facility water, busway, fibre trays
+    Pickable.tsx     common hover/click wrapper (also usable from WalkPicker)
+    materials.ts     shared materials
+  ui/
+    TopBar.tsx       title, breadcrumb, camera mode
+    LeftPanel.tsx    navigation, legend, bookmarks, build status
+    Inspector.tsx    knowledge-base card for the selected component
+    RackPanel.tsx    rack contents and live rack budget
+    SpecCard.tsx     B200 vs B300 comparison with source badges
+    HoverTip.tsx     cursor tooltip; WalkOverlay.tsx crosshair and lock prompt
+```
+
+## 4. Interaction model (Stages 1–2)
+
+```
+Hall (orbit or walk)
+ └─ click rack ─────────► Rack view (camera moves to the rack front)
+     └─ click door ─────► door swings open
+         └─ click server ► server slides out on its rails (camera follows)
+             └─ "Open chassis" ► lid lifts off
+                 └─ click part ► Inspector: name · what · why · interactions · engineering
+```
+`Esc` / "Back" goes up one level. Every inspectable object can be bookmarked.
+
+## 5. Simulation model (overview — built from Stage 3 onwards)
+
+**Steady state (all stages):**
+- Heat to the coolant is `Q_liq = f_liq · P_IT`. Here `f_liq` is the share of heat captured by the cold plates (an assumption, typically 0.7–0.9 for cold-plate DLC). The rest, `Q_air = (1-f_liq)·P_IT`, goes to the room air.
+- Mass flow: `ṁ = Q / (cp·ΔT)`. Volumetric flow: `V̇ = ṁ / ρ`.
+- Coolant outlet temperature: `T_out = T_in + Q / (ṁ·cp)`.
+- CDU: a liquid-to-liquid heat exchanger modelled with the ε-NTU method, `Q_hx = ε·C_min·(T_tcs,ret − T_fws,sup)`.
+- Pump affinity laws: `Q ∝ N`, `Δp ∝ N²`, `P_shaft ∝ N³`. The system curve is `Δp = k·V̇²`, and the operating point is where the pump curve meets it.
+- GPU case temperature: `T_case = T_coolant,local + P_gpu · R_th,cp`. `R_th,cp` (the cold-plate thermal resistance, in K/W) is an assumption and depends on flow, `R ∝ V̇^-0.8`.
+
+**Transient (Stage 4):** each GPU, cold plate and coolant node has a lumped heat capacity `C·dT/dt = Σ Q_in − Σ Q_out`. The model is integrated with a fixed-step semi-implicit Euler solver at 20 Hz, separate from the render loop. This shows realistic time constants when a pump trips.
+
+**Power (Stage 5):** `P = √3·V_LL·I·PF` for three-phase circuits. The model tracks losses through the chain (transformer, UPS, PDU and PSU efficiencies are assumptions), a UPS battery runtime estimate, A/B feed redundancy, and PSU N+N load sharing.
+
+**PUE:** `(P_IT + P_cooling + P_losses) / P_IT`.
+
+## 6. Development roadmap
+
+| Stage | Scope | Status |
+|---|---|---|
+| 1 | Hall environment, orbit + walk cameras, WASD, picking, zone labels | **Built** |
+| 2 | Racks, B200/B300 HGX servers, door → pull-out → open chassis → inspect, knowledge base, spec comparison, rack budget, bookmarks | **Built** |
+| 3 | Liquid-cooling architecture: CDU internals, animated flow in TCS/FWS loops, inspectable pipes | Next |
+| 4 | Real-time thermal/coolant solver wired to the controls and the visuals | Planned |
+| 5 | Power chain model + scene (utility → GPU), UPS events | Planned |
+| 6 | Dashboard, Recharts time series, alerts with warning/critical levels, rack configurator | Planned |
+| 7 | Fault lab (10 faults) with diagnosis and recovery | Planned |
+| 8 | 12 curriculum modules, gated exercises, knowledge checks | Planned |
+| 9 | Facility design challenge + engineering report export | Planned |

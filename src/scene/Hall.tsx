@@ -1,0 +1,100 @@
+import { Grid } from '@react-three/drei'
+import { CDU_X, NET_X, PODS, RACK_H } from '../data/layout'
+import { useAppStore } from '../store/useAppStore'
+import { Label } from './Label'
+import { M } from './materials'
+import { Pickable } from './Pickable'
+import { Box } from './prims'
+import * as THREE from 'three'
+
+const coldMat = new THREE.MeshBasicMaterial({ color: '#2f7de1', transparent: true, opacity: 0.1, depthWrite: false })
+const hotMat = new THREE.MeshBasicMaterial({ color: '#e0582f', transparent: true, opacity: 0.08, depthWrite: false })
+
+const AISLE_X0 = CDU_X - 0.3
+const AISLE_X1 = NET_X + 0.3
+const AISLE_W = AISLE_X1 - AISLE_X0
+const AISLE_CX = (AISLE_X0 + AISLE_X1) / 2
+const WALL_H = 4.2
+
+export function Hall() {
+  const inspect = useAppStore((s) => s.inspect)
+  return (
+    <group>
+      {/* site ground + building slab */}
+      <Box p={[7, -0.06, 0]} s={[60, 0.1, 40]} m={M.yard} deco shadow />
+      <Box p={[2.7, -0.005, 0]} s={[17.8, 0.01, 15]} m={M.slab} deco shadow />
+      <Grid
+        position={[-0.3, 0.002, 0]}
+        args={[11.8, 15]}
+        cellSize={0.6}
+        sectionSize={3}
+        cellColor="#3a4048"
+        sectionColor="#4a525c"
+        cellThickness={0.6}
+        sectionThickness={1}
+        fadeDistance={40}
+      />
+
+      {/* aisles (clickable floor zones) */}
+      {PODS.map((p) => (
+        <Pickable key={p.id} label={`Cold aisle · ${p.name}`} onPick={() => inspect('cold-aisle', p.name)}>
+          <mesh position={[AISLE_CX, 0.004, p.z]} rotation-x={-Math.PI / 2} material={coldMat}>
+            <planeGeometry args={[AISLE_W, 1.2]} />
+          </mesh>
+        </Pickable>
+      ))}
+      {[
+        [0, 2.4],
+        [-6.15, 2.7],
+        [6.15, 2.7],
+      ].map(([z, d]) => (
+        <Pickable key={z} label="Hot aisle / service aisle" onPick={() => inspect('hot-aisle')}>
+          <mesh position={[AISLE_CX, 0.004, z]} rotation-x={-Math.PI / 2} material={hotMat}>
+            <planeGeometry args={[AISLE_W, d]} />
+          </mesh>
+        </Pickable>
+      ))}
+
+      {/* cold-aisle containment: roof + end doors */}
+      {PODS.map((p) => (
+        <group key={p.id}>
+          <Box p={[AISLE_CX, RACK_H + 0.01, p.z]} s={[AISLE_W, 0.01, 1.2]} m={M.glass} deco />
+          <Box p={[AISLE_X0, RACK_H / 2, p.z]} s={[0.02, RACK_H, 1.2]} m={M.glass} deco />
+          <Box p={[AISLE_X1, RACK_H / 2, p.z]} s={[0.02, RACK_H, 1.2]} m={M.glass} deco />
+        </group>
+      ))}
+
+      {/* building envelope (transparent for visibility) */}
+      <Box p={[2.7, WALL_H / 2, -7.5]} s={[17.8, WALL_H, 0.1]} m={M.wall} deco />
+      <Box p={[2.7, WALL_H / 2, 7.5]} s={[17.8, WALL_H, 0.1]} m={M.wall} deco />
+      <Box p={[-6.2, WALL_H / 2, 0]} s={[0.1, WALL_H, 15]} m={M.wall} deco />
+      {[-1, 1].map((sz) => (
+        <group key={sz}>
+          <Box p={[5.6, WALL_H / 2, sz * 4.2]} s={[0.1, WALL_H, 6.6]} m={M.wall} deco />
+          <Box p={[11.6, WALL_H / 2, sz * 4.2]} s={[0.1, WALL_H, 6.6]} m={M.wall} deco />
+        </group>
+      ))}
+      {/* yard fence */}
+      <Box p={[16.3, 0.9, -7.5]} s={[9.4, 1.8, 0.03]} m={M.wall} deco />
+      <Box p={[16.3, 0.9, 7.5]} s={[9.4, 1.8, 0.03]} m={M.wall} deco />
+      <Box p={[21, 0.9, 0]} s={[0.03, 1.8, 15]} m={M.wall} deco />
+
+      {/* ceiling light strips */}
+      {[-6, -3, 0, 3, 6].map((z) => (
+        <Box key={z} p={[-0.3, 3.95, z]} s={[10.5, 0.03, 0.12]} m={M.ceilingLight} deco />
+      ))}
+      {[-4, 4].map((z) => (
+        <Box key={z} p={[8.6, 3.95, z]} s={[5, 0.03, 0.12]} m={M.ceilingLight} deco />
+      ))}
+
+      <Label position={[0, 3.75, -3]} text="Pod 1" sub="HGX B200 · 16 racks" />
+      <Label position={[0, 3.75, 3]} text="Pod 2" sub="HGX B300 · 16 racks" />
+      <Label position={[-4.4, 0.25, -3]} text="Cold aisle" />
+      <Label position={[-4.4, 0.25, 3]} text="Cold aisle" />
+      <Label position={[-4.4, 0.25, 0]} text="Hot aisle" />
+      <Label position={[8.6, 3.75, -4]} text="Electrical room" />
+      <Label position={[8.6, 3.75, 4]} text="Mechanical room" />
+      <Label position={[16.5, 3.4, 0]} text="Utility yard" />
+    </group>
+  )
+}

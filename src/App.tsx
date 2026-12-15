@@ -1,0 +1,21 @@
+import { Scene } from './scene/Scene'
+import { HoverTip } from './ui/HoverTip'
+import { Inspector } from './ui/Inspector'
+import { LeftPanel } from './ui/LeftPanel'
+import { TopBar } from './ui/TopBar'
+import { WalkOverlay } from './ui/WalkOverlay'
+
+export default function App() {
+  return (
+    <div className="relative h-full w-full">
+      <div className="absolute inset-0">
+        <Scene />
+      </div>
+      <TopBar />
+      <LeftPanel />
+      <Inspector />
+      <WalkOverlay />
+      <HoverTip />
+    </div>
+  )
+}
