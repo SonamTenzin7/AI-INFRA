@@ -57,7 +57,7 @@ export function CameraRig() {
   if (import.meta.env.DEV) (window as unknown as { __cam: THREE.Camera }).__cam = camera
   const orbit = useRef<OrbitImpl>(null)
   const pl = useRef<PLImpl>(null)
-  const anim = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null)
+  const anim = useRef<{ pos: THREE.Vector3; target: THREE.Vector3; via?: THREE.Vector3 } | null>(null)
   const keys = useKeys()
 
   // initial framing
@@ -102,8 +102,13 @@ export function CameraRig() {
 
   // camera flights
   useEffect(() => {
-    if (shot && mode === 'orbit') anim.current = { pos: new THREE.Vector3(...shot.pos), target: new THREE.Vector3(...shot.target) }
-  }, [shot, mode])
+    if (!shot || mode !== 'orbit') return
+    const pos = new THREE.Vector3(...shot.pos)
+    // Long moves into the low aisle: go over the overhead services first, then descend.
+    const far = camera.position.distanceTo(pos) > 3
+    const via = far && pos.y < 3 ? new THREE.Vector3(pos.x, 3.6, pos.z) : undefined
+    anim.current = { pos, target: new THREE.Vector3(...shot.target), via }
+  }, [shot, mode, camera])
 
   useEffect(() => {
     const c = orbit.current
@@ -137,9 +142,11 @@ export function CameraRig() {
       }
       if (anim.current) {
         const a = 1 - Math.exp(-4.5 * dt)
-        camera.position.lerp(anim.current.pos, a)
+        const goal = anim.current.via ?? anim.current.pos
+        camera.position.lerp(goal, anim.current.via ? 1 - Math.exp(-6 * dt) : a)
         orbit.current.target.lerp(anim.current.target, a)
-        if (camera.position.distanceTo(anim.current.pos) < 0.005) anim.current = null
+        if (anim.current.via && camera.position.distanceTo(anim.current.via) < 0.4) anim.current.via = undefined
+        else if (!anim.current.via && camera.position.distanceTo(anim.current.pos) < 0.005) anim.current = null
       }
       orbit.current.update()
     } else if (mode === 'walk') {

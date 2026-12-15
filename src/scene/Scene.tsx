@@ -7,6 +7,7 @@ import { Facility } from './Facility'
 import { Hall } from './Hall'
 import { Overhead } from './Overhead'
 import { Rack } from './Rack'
+import { SelectionMarker } from './SelectionMarker'
 import { WalkPicker } from './WalkPicker'
 
 export function Scene() {
@@ -36,8 +37,10 @@ export function Scene() {
         shadow-camera-far={60}
         shadow-bias={-0.0004}
       />
-      <pointLight position={[-0.3, 3.6, -3]} intensity={6} distance={9} color="#e8f1ff" />
-      <pointLight position={[-0.3, 3.6, 3]} intensity={6} distance={9} color="#e8f1ff" />
+      {/* cold-aisle lighting under the containment roof */}
+      {[-3, 3].flatMap((z) =>
+        [-1.6, 1.6].map((x) => <pointLight key={`${x}${z}`} position={[x, 2.1, z]} intensity={3.5} distance={5} decay={1.6} color="#e8f1ff" />),
+      )}
 
       {/* local reflection environment — no network download */}
       <Environment resolution={128} frames={1}>
@@ -53,6 +56,7 @@ export function Scene() {
         <Rack key={r.id} rack={r} />
       ))}
 
+      <SelectionMarker />
       <CameraRig />
       <WalkPicker />
     </Canvas>

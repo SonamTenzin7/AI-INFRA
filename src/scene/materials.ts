@@ -12,7 +12,7 @@ export const M = {
   glass: std('#9fc7e8', 0.1, 0.3, { transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }),
   rackFrame: std('#16181b', 0.45, 0.7),
   rackPanel: std('#1d2024', 0.55, 0.6),
-  rackDoor: std('#2a2e34', 0.5, 0.7, { transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
+  rackDoor: std('#3a4048', 0.5, 0.6, { transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }),
   blank: std('#121417', 0.7, 0.4),
   bezel: std('#24282d', 0.45, 0.7),
   chassis: std('#8d939b', 0.35, 0.85),
