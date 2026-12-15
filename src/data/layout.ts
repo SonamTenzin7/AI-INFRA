@@ -55,13 +55,22 @@ export const RACKS_PER_ROW = 8
 export const CDU_X = -(RACKS_PER_ROW / 2 + 0.5) * RACK_W
 export const NET_X = (RACKS_PER_ROW / 2 + 0.5) * RACK_W
 
-function itemsFor(kind: RackKind, rackId: string): RackItem[] {
+/** Rack contents as counts; servers fill from U3 upwards, B200 first (each server is homogeneous). */
+export interface RackSpec {
+  b200: number
+  b300: number
+}
+export type RowKey = '1A' | '1B' | '2A' | '2B'
+export const ROW_KEYS_ALL: RowKey[] = ['1A', '1B', '2A', '2B']
+/** A hall layout: the racks in each of the four rows (1–8 racks, filled from the CDU end). */
+export type HallSpec = Record<RowKey, RackSpec[]>
+
+export const MAX_SERVERS_PER_RACK = 8
+
+function itemsFor(spec: RackSpec, rackId: string): RackItem[] {
   const items: RackItem[] = []
-  for (let i = 0; i < 8; i++) {
-    const type: ItemType =
-      kind === 'b200' ? 'hgx-b200' : kind === 'b300' ? 'hgx-b300' : i < 4 ? 'hgx-b200' : 'hgx-b300'
-    items.push({ id: `${rackId}-S${i + 1}`, type, u: 3 + i * 4, height: 4 })
-  }
+  for (let i = 0; i < spec.b200 + spec.b300; i++)
+    items.push({ id: `${rackId}-S${i + 1}`, type: i < spec.b200 ? 'hgx-b200' : 'hgx-b300', u: 3 + i * 4, height: 4 })
   items.push({ id: `${rackId}-TOR`, type: 'tor-switch', u: 45, height: 1 })
   items.push({ id: `${rackId}-MGMT`, type: 'mgmt-switch', u: 47, height: 1 })
   return items
@@ -76,28 +85,81 @@ export function rowRotation(row: 'A' | 'B') {
   return row === 'A' ? 0 : Math.PI
 }
 
-export const RACKS: RackDef[] = PODS.flatMap((pod) =>
-  (['A', 'B'] as const).flatMap((row) =>
-    Array.from({ length: RACKS_PER_ROW }, (_, i) => {
-      const id = `P${pod.id}-${row}${String(i + 1).padStart(2, '0')}`
-      const mixed = (pod.id === 1 && row === 'B' && i === 3) || (pod.id === 2 && row === 'A' && i === 4)
-      const kind: RackKind = mixed ? 'mixed' : pod.id === 1 ? 'b200' : 'b300'
-      return {
-        id,
-        label: `${row}${String(i + 1).padStart(2, '0')}`,
-        pod: pod.id,
-        row,
-        index: i,
-        position: [(i - (RACKS_PER_ROW - 1) / 2) * RACK_W, 0, rowZ(pod.z, row)] as [number, number, number],
-        rotationY: rowRotation(row),
-        kind,
-        items: itemsFor(kind, id),
-      }
-    }),
-  ),
-)
+const kindOf = (s: RackSpec): RackKind => (s.b200 && s.b300 ? 'mixed' : s.b300 ? 'b300' : 'b200')
 
+/** The hall as originally built: pod 1 B200, pod 2 B300, one mixed rack in each pod. */
+export const REFERENCE_HALL: HallSpec = {
+  '1A': Array.from({ length: 8 }, () => ({ b200: 8, b300: 0 })),
+  '1B': Array.from({ length: 8 }, (_, i) => (i === 3 ? { b200: 4, b300: 4 } : { b200: 8, b300: 0 })),
+  '2A': Array.from({ length: 8 }, (_, i) => (i === 4 ? { b200: 4, b300: 4 } : { b200: 0, b300: 8 })),
+  '2B': Array.from({ length: 8 }, () => ({ b200: 0, b300: 8 })),
+}
+
+export function racksFromSpec(spec: HallSpec): RackDef[] {
+  return PODS.flatMap((pod) =>
+    (['A', 'B'] as const).flatMap((row) =>
+      spec[`${pod.id}${row}` as RowKey].slice(0, RACKS_PER_ROW).map((rs, i) => {
+        const id = `P${pod.id}-${row}${String(i + 1).padStart(2, '0')}`
+        return {
+          id,
+          label: `${row}${String(i + 1).padStart(2, '0')}`,
+          pod: pod.id,
+          row,
+          index: i,
+          position: [(i - (RACKS_PER_ROW - 1) / 2) * RACK_W, 0, rowZ(pod.z, row)] as [number, number, number],
+          rotationY: rowRotation(row),
+          kind: kindOf(rs),
+          items: itemsFor(rs, id),
+        }
+      }),
+    ),
+  )
+}
+
+/**
+ * The live rack list. It is mutated in place by `setRacks` (design studio "Build in hall"),
+ * so every importer sees the current hall. Caches derived from it check `layoutEpoch()`.
+ */
+export const RACKS: RackDef[] = racksFromSpec(REFERENCE_HALL)
 export const RACK_BY_ID = new Map(RACKS.map((r) => [r.id, r]))
+let epoch = 0
+export const layoutEpoch = () => epoch
+
+function podName(id: number) {
+  const k = RACKS.filter((r) => r.pod === id)
+  const b2 = k.some((r) => r.items.some((i) => i.type === 'hgx-b200'))
+  const b3 = k.some((r) => r.items.some((i) => i.type === 'hgx-b300'))
+  return `Pod ${id} · HGX ${b2 && b3 ? 'B200 + B300' : b3 ? 'B300' : 'B200'}`
+}
+
+export function setRacks(next: RackDef[]) {
+  RACKS.splice(0, RACKS.length, ...next)
+  RACK_BY_ID.clear()
+  for (const r of RACKS) RACK_BY_ID.set(r.id, r)
+  for (const p of PODS) p.name = podName(p.id)
+  epoch++
+}
+
+/** Run `fn` with a different hall installed, then restore the live one (synchronous only). */
+export function withLayout<T>(spec: HallSpec, fn: () => T): T {
+  const saved = RACKS.slice()
+  setRacks(racksFromSpec(spec))
+  try {
+    return fn()
+  } finally {
+    setRacks(saved)
+  }
+}
+
+export function specOfRacks(racks: RackDef[] = RACKS): HallSpec {
+  const out = { '1A': [], '1B': [], '2A': [], '2B': [] } as HallSpec
+  for (const r of racks)
+    out[`${r.pod}${r.row}` as RowKey].push({
+      b200: r.items.filter((i) => i.type === 'hgx-b200').length,
+      b300: r.items.filter((i) => i.type === 'hgx-b300').length,
+    })
+  return out
+}
 
 export interface RowEnd {
   id: string

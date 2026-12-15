@@ -1,7 +1,7 @@
 /* Curriculum modules 7–12. See modulesA.ts for sourcing rules. */
 import { FLUIDS } from '../sim/coolant'
 import { amps3ph, PWR } from '../sim/power'
-import { PLANT } from '../sim/thermal'
+import { DEFAULT_COOLING } from '../sim/cooling'
 import { allHeld, fx, gpuMax, liveAlarms, noCapped, noCritical, row } from './helpers'
 import type { Module } from './types'
 
@@ -786,7 +786,7 @@ export const M12: Module = {
   examples: [
     { title: 'Design hot day', text: 'Heat rejection is sized for an extreme outdoor temperature, not the average. The module challenge puts this hall in a 35 °C day with a chiller down.' },
     { title: 'Phasing', text: 'Sites are often built in phases. Electrical and cooling backbones are sized for the final load, while IT rows are added as demand grows.' },
-    { title: 'Your design report', text: 'Stage 9 (next) will let you design a facility and export an engineering report. This module’s calculations are its building blocks.' },
+    { title: 'Your design report', text: 'The 📐 Design project (top bar) applies all of this to a full mixed B200/B300 facility: design it, simulate it, build it in the 3D hall and export an engineering report.' },
   ],
   demos: [
     {
@@ -852,7 +852,7 @@ export const M12: Module = {
   ],
   challenge: {
     title: 'Hot-day resilience',
-    brief: `It is 35 °C outside, one of the ${PLANT.chillers} trim chillers has failed, and the business needs 110 % IT load. Re-tune the plant so that, after at least 20 simulated minutes, the plant and every CDU hold their setpoints, no GPU reaches the warning level, and no critical alarm is active.`,
+    brief: `It is 35 °C outside, one of the ${DEFAULT_COOLING.chillers} trim chillers has failed, and the business needs 110 % IT load. Re-tune the plant so that, after at least 20 simulated minutes, the plant and every CDU hold their setpoints, no GPU reaches the warning level, and no critical alarm is active.`,
     setup: [{ do: 'baseline' }, { do: 'cooling', p: { ambientC: 35, itLoadPct: 110 } }, { do: 'faults', p: { chillersFailed: 1 } }],
     steps: [
       { label: 'Scenario: 110 % load, 35 °C outdoor, a chiller failed', test: (c) => c.cp.itLoadPct >= 110 && c.cp.ambientC >= 35 && c.f.chillersFailed >= 1 },

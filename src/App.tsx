@@ -7,6 +7,7 @@ import { WalkOverlay } from './ui/WalkOverlay'
 import { Dashboard } from './ui/Dashboard'
 import { AlarmBanner } from './ui/Annunciator'
 import { GpuExplorer } from './ui/GpuExplorer'
+import { DesignStudio } from './ui/DesignStudio'
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
       <Inspector />
       <Dashboard />
       <GpuExplorer />
+      <DesignStudio />
       <AlarmBanner />
       <WalkOverlay />
       <HoverTip />

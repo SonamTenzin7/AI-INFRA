@@ -49,6 +49,7 @@ export function TopBar() {
       </nav>
       <div className="ml-auto flex items-center gap-1.5">
         <LearnButton />
+        <DesignButton />
         <FaultLabButton />
         <Annunciator />
         <div className="mx-2 h-5 w-px bg-white/10" />
@@ -87,6 +88,21 @@ function LearnButton() {
   return (
     <button className={`btn whitespace-nowrap ${on ? 'btn-on' : ''}`} title="Curriculum: 12 modules with demos, calculators, checks and challenges" onClick={() => setTab(on ? 'explore' : 'learn')}>
       🎓 Learn
+    </button>
+  )
+}
+
+function DesignButton() {
+  const open = useAppStore((s) => s.designOpen)
+  const setOpen = useAppStore((s) => s.openDesign)
+  const hallName = useAppStore((s) => s.hallName)
+  return (
+    <button
+      className={`btn whitespace-nowrap ${open ? 'btn-on' : ''}`}
+      title={hallName ? `Design project · the hall shows your design “${hallName}”` : 'Design project: design a mixed B200/B300 facility, simulate it and export a report'}
+      onClick={() => setOpen(!open)}
+    >
+      📐 Design{hallName ? ' · built' : ''}
     </button>
   )
 }

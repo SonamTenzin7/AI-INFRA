@@ -3,7 +3,6 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { RACK_BY_ID, RACK_D, ROW_ENDS, SERVER_D, SERVER_W, SERVER_Z_IN, U, U_BASE, rackLocalToWorld, type RowEnd, type RackDef } from '../data/layout'
 import { useSim } from '../sim/engine'
-import { PLANT } from '../sim/thermal'
 import { useAppStore } from '../store/useAppStore'
 import { Label } from './Label'
 
@@ -22,6 +21,7 @@ const noRay = () => null
 export function FaultMarkers() {
   const f = useAppStore((s) => s.faults)
   const chAvail = useSim((s) => s.snap.plant.chAvail)
+  const chTotal = useSim((s) => s.snap.plant.chTotal)
   // pulse shared by every red marker
   useFrame(({ clock }) => {
     red.opacity = 0.55 + 0.4 * (0.5 + 0.5 * Math.sin(clock.elapsedTime * 5))
@@ -40,7 +40,7 @@ export function FaultMarkers() {
           const rack = RACK_BY_ID.get(id)
           return rack ? <Blockage key={id} rack={rack} /> : null
         })}
-      <ChillerLamps avail={chAvail} />
+      <ChillerLamps avail={chAvail} total={chTotal} />
     </group>
   )
 }
@@ -105,12 +105,12 @@ function Blockage({ rack }: { rack: RackDef }) {
   )
 }
 
-function ChillerLamps({ avail }: { avail: number }) {
+function ChillerLamps({ avail, total }: { avail: number; total: number }) {
   // two status lamps on the trim-chiller cabinet (see Facility.tsx: centre [8.3, 0.95, 5.35])
   return (
     <group>
-      {Array.from({ length: PLANT.chillers }, (_, i) => (
-        <mesh key={i} position={[7.7 + i * 1.2, 1.55, 4.52]} material={i < avail ? okLamp : red} raycast={noRay}>
+      {Array.from({ length: total }, (_, i) => (
+        <mesh key={i} position={[total === 1 ? 8.3 : 7.7 + (i * 1.2) / (total - 1), 1.55, 4.52]} material={i < avail ? okLamp : red} raycast={noRay}>
           <sphereGeometry args={[0.06, 12, 8]} />
         </mesh>
       ))}

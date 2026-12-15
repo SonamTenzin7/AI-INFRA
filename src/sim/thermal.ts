@@ -15,7 +15,7 @@
  * Starting from the Stage 3 steady state, the model stays there (see tests).
  */
 import { SYSTEMS } from '../data/hardware'
-import { RACKS, RACK_BY_ID } from '../data/layout'
+import { RACKS, RACK_BY_ID, layoutEpoch } from '../data/layout'
 import { FLUIDS, lpmToMass } from './coolant'
 import { ASSUME, cduDesign, computeCooling, hxDutyKw, operatingPoint, serverLiquidKw, type CoolingParams } from './cooling'
 import { isServer } from './rack'
@@ -67,10 +67,6 @@ type ServerType = 'hgx-b200' | 'hgx-b300'
 export const PLANT = {
   /** buffer tank + pipework water volume, m³ */
   bufferM3: 15,
-  /** dry-cooler bank UA at full fan speed, kW/K */
-  uaDryKwK: 300,
-  chillers: 2,
-  chillerKw: 2000,
   /** chiller coefficient of performance (cooling kW per electrical kW) */
   chillerCop: 5,
   /** controller time constant for pulling the FWS back to setpoint, s */
@@ -196,6 +192,8 @@ export interface PlantDyn {
   qFreeMaxKw: number
   qChKw: number
   chAvail: number
+  /** installed chillers */
+  chTotal: number
   /** fraction of the plant with power (each LV side feeds half) */
   powerFrac: number
 }
@@ -346,7 +344,8 @@ export function initSim(p: CoolingParams): SimState {
     qFreeKw: 0,
     qFreeMaxKw: 0,
     qChKw: 0,
-    chAvail: PLANT.chillers,
+    chAvail: p.chillers,
+    chTotal: p.chillers,
     powerFrac: 1,
   }
   plantSplit(plant, p, 0)
@@ -414,9 +413,9 @@ export function syncFaults(s: SimState, f: FaultParams = NO_FAULTS) {
     r.uaMult = mode === 'fouling' ? FAULT_ASSUME.foulingUaFrac : 1
     r.kMult = strainerKMult(f.blockCdu[r.key] ?? 0, ASSUME.dpSplit.cdu)
   }
-  const avail = Math.max(0, PLANT.chillers - Math.round(f.chillersFailed))
+  const avail = Math.max(0, s.plant.chTotal - Math.round(f.chillersFailed))
   if (avail !== s.plant.chAvail) {
-    log(s, avail < s.plant.chAvail ? 'warning' : 'info', avail < s.plant.chAvail ? `Facility plant: chiller failure, ${avail} of ${PLANT.chillers} chillers available` : `Facility plant: ${avail} of ${PLANT.chillers} chillers available`)
+    log(s, avail < s.plant.chAvail ? 'warning' : 'info', avail < s.plant.chAvail ? `Facility plant: chiller failure, ${avail} of ${s.plant.chTotal} chillers available` : `Facility plant: ${avail} of ${s.plant.chTotal} chillers available`)
     s.plant.chAvail = avail
   }
   const down = [...f.switchDown].sort()
@@ -427,8 +426,8 @@ export function syncFaults(s: SimState, f: FaultParams = NO_FAULTS) {
 
 /** Split of the plant's heat rejection between dry coolers and chillers for the current state. */
 function plantSplit(pl: PlantDyn, p: CoolingParams, cPlant: number) {
-  const free = PLANT.uaDryKwK * Math.max(0, pl.tRet - p.ambientC) * pl.powerFrac
-  const chCap = pl.chAvail * PLANT.chillerKw * pl.powerFrac
+  const free = p.dryUaKwK * Math.max(0, pl.tRet - p.ambientC) * pl.powerFrac
+  const chCap = pl.chAvail * p.chillerKw * pl.powerFrac
   // what the controller wants to reject to hold (or return to) the FWS setpoint
   const want = Math.max(0, pl.qInKw + (cPlant * (pl.tSup - p.fwsSupplyC)) / PLANT.ctrlTauS)
   pl.qFreeMaxKw = free
@@ -643,8 +642,13 @@ export function stepSim(s: SimState, p: CoolingParams, dt = DYN.stepS, supply?: 
   s.t += dt
 }
 
-const ROW_RACKS: Record<string, string[]> = {}
+let ROW_RACKS: Record<string, string[]> = {}
+let rowRacksEpoch = -1
 function racksOfRow(key: string) {
+  if (rowRacksEpoch !== layoutEpoch()) {
+    ROW_RACKS = {}
+    rowRacksEpoch = layoutEpoch()
+  }
   return (ROW_RACKS[key] ??= RACKS.filter((k) => `${k.pod}${k.row}` === key).map((k) => k.id))
 }
 

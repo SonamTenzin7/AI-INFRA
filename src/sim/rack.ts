@@ -2,6 +2,9 @@ import { NETWORK_ITEMS, SYSTEMS } from '../data/hardware'
 import type { RackItem } from '../data/layout'
 import { flowLpmForHeat, type Fluid } from './coolant'
 
+/** Rack-level liquid limit: manifold + quick-disconnect rated flow (EDUCATIONAL ASSUMPTION). */
+export const RACK_MANIFOLD_LPM = 180
+
 export interface RackBudget {
   powerKw: number
   gpuCount: number

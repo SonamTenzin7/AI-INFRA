@@ -8,7 +8,7 @@ import { useAppStore } from '../store/useAppStore'
 import { SimControls } from './SimControls'
 import { RACKS } from '../data/layout'
 import { useSim } from '../sim/engine'
-import { DYN, PLANT, tankLevel } from '../sim/thermal'
+import { DYN, tankLevel } from '../sim/thermal'
 
 export function CoolingPanel() {
   const s = useCooling()
@@ -233,12 +233,12 @@ function PlantReadout() {
           {pl.qFreeKw.toFixed(0)} of {pl.qFreeMaxKw.toFixed(0)} kW
         </span>
         <span className="text-slate-500">Chillers</span>
-        <span className={`num text-right ${pl.chAvail < PLANT.chillers ? 'text-amber-300' : ''}`}>
-          {pl.qChKw.toFixed(0)} kW · {pl.chAvail}/{PLANT.chillers} avail
+        <span className={`num text-right ${pl.chAvail < pl.chTotal ? 'text-amber-300' : ''}`}>
+          {pl.qChKw.toFixed(0)} kW · {pl.chAvail}/{pl.chTotal} avail
         </span>
       </div>
       <p className="text-[10px] leading-snug text-slate-500">
-        Dry coolers reject UA·(T_return − T_outdoor); chillers trim the rest. Free cooling falls as the outdoor temperature rises. Educational sizing: UA {PLANT.uaDryKwK} kW/K, {PLANT.chillers} × {PLANT.chillerKw} kW chillers.
+        Dry coolers reject UA·(T_return − T_outdoor); chillers trim the rest. Free cooling falls as the outdoor temperature rises. Educational sizing: UA {p.dryUaKwK} kW/K, {p.chillers} × {p.chillerKw} kW chillers.
       </p>
     </section>
   )

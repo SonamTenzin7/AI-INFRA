@@ -54,7 +54,7 @@ export function FaultLab() {
       </div>
       <section className="rounded border border-white/10 bg-black/20 p-2 text-[10px] leading-snug text-slate-500">
         <b className="text-slate-400">Educational models.</b> Fault severities and their constants are assumptions, not OEM failure data: rack-hose loss K = {FAULT_ASSUME.rackBlockC}·((1/(1−b))²−1), fouled HX keeps{' '}
-        {FAULT_ASSUME.foulingUaFrac * 100} % of UA, plant {PLANT.chillers} × {PLANT.chillerKw / 1000} MW chillers (COP {PLANT.chillerCop}) + dry coolers UA {PLANT.uaDryKwK} kW/K, {PLANT.bufferM3} m³ buffer; stalled GPUs draw{' '}
+        {FAULT_ASSUME.foulingUaFrac * 100} % of UA, plant {cp.chillers} × {cp.chillerKw / 1000} MW chillers (COP {PLANT.chillerCop}) + dry coolers UA {cp.dryUaKwK} kW/K, {PLANT.bufferM3} m³ buffer; stalled GPUs draw{' '}
         {JOB.stallPowerFrac * 100} % of TDP; job restart {JOB.restartS} s.
       </section>
     </div>
@@ -155,7 +155,7 @@ function Actions({ children }: { children: ReactNode }) {
 }
 
 const rowOpts: [string, string][] = ROWS.map((r) => [r, `Row ${r} (${cduOf(r)})`])
-const rackOpts: [string, string][] = RACKS.map((k) => [k.id, `Rack ${k.label} · pod ${k.pod} (${k.kind === 'mixed' ? 'B200+B300' : k.kind.toUpperCase()})`])
+const rackOptions = (): [string, string][] => RACKS.map((k) => [k.id, `Rack ${k.label} · pod ${k.pod} (${k.kind === 'mixed' ? 'B200+B300' : k.kind.toUpperCase()})`])
 const slotOpts = (rackId: string): [string, string][] =>
   (RACK_BY_ID.get(rackId)?.items ?? []).filter((i) => i.type === 'hgx-b200' || i.type === 'hgx-b300').map((i) => [i.id, `U${i.u} · ${i.type === 'hgx-b300' ? 'B300' : 'B200'}`])
 
@@ -171,7 +171,7 @@ function ServerPicker({ rack, setRack, item, setItem, disabled }: { rack: string
       <Sel
         label="Rack"
         value={rack}
-        options={rackOpts}
+        options={rackOptions()}
         disabled={disabled}
         onChange={(v) => {
           setRack(v)
@@ -260,7 +260,7 @@ function LeakFault() {
   const lvl = tankLevel(r)
   return (
     <>
-      <Sel label="Rack" value={target} options={rackOpts} onChange={setRack} disabled={leaking} />
+      <Sel label="Rack" value={target} options={rackOptions()} onChange={setRack} disabled={leaking} />
       <Sel label="Leak rate" value={leaking ? String(cp.leakLpm) : rate} options={[['0.5', '0.5 L/min (weeping QD)'], ['2', '2 L/min (failed seal)'], ['5', '5 L/min (split hose)'], ['20', '20 L/min (hose off)']]} onChange={setRate} disabled={leaking} />
       <Actions>
         <button className="btn btn-danger" disabled={leaking} onClick={() => setCooling({ leakRackId: rack, leakLpm: Number(rate) })}>
@@ -310,7 +310,7 @@ function BlockFault() {
   return (
     <>
       <Sel label="Location" value={where} options={[['rack', 'Rack supply hose / valve'], ['cdu', 'CDU strainer (whole row)']]} onChange={setWhere} />
-      {where === 'cdu' ? <Sel label="CDU" value={row} options={rowOpts} onChange={setRow} /> : <Sel label="Rack" value={rack} options={rackOpts} onChange={setRack} />}
+      {where === 'cdu' ? <Sel label="CDU" value={row} options={rowOpts} onChange={setRow} /> : <Sel label="Rack" value={rack} options={rackOptions()} onChange={setRack} />}
       <Sel label="Area blocked" value={pct} options={(where === 'cdu' ? ['0.5', '0.7', '0.85'] : ['0.5', '0.8', '0.9', '1']).map((x) => [x, `${Number(x) * 100} %${x === '1' ? ' (valve shut)' : ''}`])} onChange={setPct} />
       <Actions>
         <button className="btn btn-danger" onClick={() => (where === 'cdu' ? set({ blockCdu: { ...f.blockCdu, [row]: Number(pct) } }) : set({ blockRack: { ...f.blockRack, [rack]: Number(pct) } }))}>
@@ -451,12 +451,14 @@ function ChillerFault() {
         <button className="btn" onClick={() => setCooling({ ambientC: 35 })}>
           Hot day (35 °C)
         </button>
-        <button className="btn btn-danger" disabled={f.chillersFailed >= 1} onClick={() => set({ chillersFailed: 1 })}>
+        <button className="btn btn-danger" disabled={f.chillersFailed >= 1 || cp.chillers < 1} onClick={() => set({ chillersFailed: 1 })}>
           Fail 1 chiller
         </button>
-        <button className="btn btn-danger" disabled={f.chillersFailed >= 2} onClick={() => set({ chillersFailed: 2 })}>
-          Fail both
-        </button>
+        {cp.chillers > 1 && (
+          <button className="btn btn-danger" disabled={f.chillersFailed >= cp.chillers} onClick={() => set({ chillersFailed: cp.chillers })}>
+            Fail {cp.chillers === 2 ? 'both' : `all ${cp.chillers}`}
+          </button>
+        )}
         <button className="btn" disabled={!f.chillersFailed} onClick={() => set({ chillersFailed: 0 })}>
           Restore
         </button>
@@ -466,7 +468,7 @@ function ChillerFault() {
       </Actions>
       <Readouts
         rows={[
-          ['Chillers available', `${pl.chAvail} of ${PLANT.chillers}`, pl.chAvail < PLANT.chillers ? 'warn' : 'ok'],
+          ['Chillers available', `${pl.chAvail} of ${pl.chTotal}`, pl.chAvail < pl.chTotal ? 'warn' : 'ok'],
           ['Heat in (all CDUs)', `${f0(pl.qInKw)} kW`],
           ['Dry coolers', `${f0(pl.qFreeKw)} kW (max ${f0(pl.qFreeMaxKw)})`],
           ['Chillers', `${f0(pl.qChKw)} kW (${f0(pl.qChKw / PLANT.chillerCop)} kWe)`],
@@ -590,7 +592,7 @@ function SwitchFault() {
   return (
     <>
       <Sel label="Switch" value={kind} options={[['leaf', 'Compute-fabric leaf (row network rack)'], ['tor', 'Frontend ToR switch (in rack)']]} onChange={setKind} />
-      {kind === 'leaf' ? <Sel label="Row" value={row} options={ROWS.map((r) => [r, `NET-P${r} (row ${r})`])} onChange={setRow} /> : <Sel label="Rack" value={rack} options={rackOpts} onChange={setRack} />}
+      {kind === 'leaf' ? <Sel label="Row" value={row} options={ROWS.map((r) => [r, `NET-P${r} (row ${r})`])} onChange={setRow} /> : <Sel label="Rack" value={rack} options={rackOptions()} onChange={setRack} />}
       <Actions>
         <button className="btn btn-danger" disabled={on} onClick={() => set({ switchDown: [...f.switchDown, id] })}>
           Fail switch
@@ -632,7 +634,7 @@ function RackPowerFault() {
   const main = r.groups.find((g) => g.rackId === rack && g.main)
   return (
     <>
-      <Sel label="Rack" value={rack} options={rackOpts} onChange={setRack} />
+      <Sel label="Rack" value={rack} options={rackOptions()} onChange={setRack} />
       <Sel label="Added" value={n} options={[['1', '1 extra server (U35–U38)'], ['2', '2 extra servers (U35–U42)']]} onChange={setN} />
       <Actions>
         <button className="btn btn-danger" onClick={() => set({ extraServers: { ...f.extraServers, [rack]: Number(n) } })}>

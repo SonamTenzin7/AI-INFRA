@@ -3,11 +3,9 @@ import { SYSTEMS } from '../data/hardware'
 import { RACK_UNITS, type RackItem } from '../data/layout'
 import { FLUIDS, type Fluid } from '../sim/coolant'
 import { amps3ph } from '../sim/power'
-import { rackBudget } from '../sim/rack'
+import { RACK_MANIFOLD_LPM, rackBudget } from '../sim/rack'
 import { useAppStore } from '../store/useAppStore'
 
-/** Rack-level liquid limit: manifold + quick-disconnect rated flow (EDUCATIONAL ASSUMPTION). */
-export const RACK_MANIFOLD_LPM = 180
 
 interface Config {
   name: string

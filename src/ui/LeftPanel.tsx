@@ -22,7 +22,7 @@ const STAGES: [string, boolean][] = [
   ['6 · Engineering dashboard', true],
   ['7 · Fault laboratory', true],
   ['8 · Curriculum & assessments', true],
-  ['9 · Facility design challenge', false],
+  ['9 · Facility design challenge', true],
 ]
 
 export function LeftPanel() {

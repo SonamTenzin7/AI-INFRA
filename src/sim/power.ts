@@ -22,7 +22,7 @@
  * Every constant in PWR is an assumption for teaching unless stated otherwise.
  */
 import { SYSTEMS, NETWORK_ITEMS } from '../data/hardware'
-import { RACKS, type RackDef } from '../data/layout'
+import { RACKS, layoutEpoch, type RackDef } from '../data/layout'
 import { ASSUME, cduDesign, pumpCurve, type CoolingParams } from './cooling'
 import { isServer } from './rack'
 import { PLANT, type RowSupply, type SimEvent, type SimState } from './thermal'
@@ -198,7 +198,12 @@ export interface PowerState {
 }
 
 export const ROW_KEYS = ['1A', '1B', '2A', '2B']
-const RACKS_BY_ROW: Record<string, RackDef[]> = Object.fromEntries(ROW_KEYS.map((k) => [k, RACKS.filter((r) => `${r.pod}${r.row}` === k)]))
+let rbr: { epoch: number; map: Record<string, RackDef[]> } | null = null
+/** racks per row, rebuilt when the hall layout changes */
+function racksByRow(): Record<string, RackDef[]> {
+  if (!rbr || rbr.epoch !== layoutEpoch()) rbr = { epoch: layoutEpoch(), map: Object.fromEntries(ROW_KEYS.map((k) => [k, RACKS.filter((r) => `${r.pod}${r.row}` === k)])) }
+  return rbr.map
+}
 
 /* ───────── helpers ───────── */
 
@@ -490,7 +495,7 @@ export function stepPower(pw: PowerState, sim: SimState, cp: CoolingParams, ep: 
       unpowered.push(n === 0)
       psuOnline.push(n)
     }
-    for (const rack of RACKS_BY_ROW[r.key]) {
+    for (const rack of racksByRow()[r.key]) {
       const share: [number, number] = [...(rackKw[rack.id] ?? [0, 0])]
       // network equipment: dual-corded, shares the live feeds; a failed switch draws nothing
       for (const it of rack.items) {

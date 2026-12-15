@@ -4,19 +4,25 @@ import { RACKS } from '../data/layout'
 import { isServer } from '../sim/rack'
 import { ASSUME, velocity } from '../sim/cooling'
 import { useCooling } from '../sim/useCooling'
+import { useAppStore } from '../store/useAppStore'
 import { LED_COLORS, flowClock, setStream, statusLed } from './flow'
 
-const SERVERS_PER_ROW: Record<string, number> = {}
-for (const r of RACKS) {
-  const k = `${r.pod}${r.row}`
-  SERVERS_PER_ROW[k] = (SERVERS_PER_ROW[k] ?? 0) + r.items.filter((i) => isServer(i.type)).length
+function serversPerRow() {
+  const out: Record<string, number> = {}
+  for (const r of RACKS) {
+    const k = `${r.pod}${r.row}`
+    out[k] = (out[k] ?? 0) + r.items.filter((i) => isServer(i.type)).length
+  }
+  return out
 }
 
 /** Pushes the steady-state model into every pipe material; advances the flow clock. */
 export function FlowSync() {
   const s = useCooling()
+  const hallVersion = useAppStore((x) => x.hallVersion)
   useEffect(() => {
     const id = ASSUME.pipeId
+    const SERVERS_PER_ROW = serversPerRow()
     for (const r of s.rows) {
       const k = r.key
       const perRack = r.flowLpm / Math.max(1, r.racks.length)
@@ -39,7 +45,7 @@ export function FlowSync() {
       }
     setStream('main:fws', s.rows[0]?.fws.tIn ?? s.params.fwsSupplyC, velocity(s.totals.fwsFlowLpm, id.fwsMain))
     setStream('main:fwr', s.totals.fwsReturnC, velocity(s.totals.fwsFlowLpm, id.fwsMain))
-  }, [s])
+  }, [s, hallVersion])
   useFrame((_, dt) => {
     flowClock.value += Math.min(dt, 0.1)
   })

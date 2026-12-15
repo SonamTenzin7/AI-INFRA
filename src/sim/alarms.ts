@@ -12,7 +12,7 @@ import { FLUIDS } from './coolant'
 import { ASSUME, cduDesign, pumpCurve, type CoolingParams } from './cooling'
 import { serverLabel, switchLabel } from './faults'
 import type { ElecParams, PowerState } from './power'
-import { tankLevel, DYN, groupLabel, PLANT, type GpuGroup, type SimEvent, type SimState } from './thermal'
+import { tankLevel, DYN, groupLabel, type GpuGroup, type SimEvent, type SimState } from './thermal'
 
 export type Severity = 'warning' | 'critical'
 export type AlarmSource = 'GPU' | 'CPU' | 'Coolant' | 'CDU' | 'Pump' | 'Leak' | 'Rack power' | 'Electrical' | 'Facility' | 'Network' | 'Workload'
@@ -242,8 +242,8 @@ export function conditions(sim: SimState, pw: PowerState, cp: CoolingParams, ep:
 
   /* facility water plant */
   const pl = sim.plant
-  if (pl.chAvail < PLANT.chillers)
-    add({ id: 'chiller', severity: 'warning', source: 'Facility', message: `Chiller failure: ${pl.chAvail} of ${PLANT.chillers} trim chillers available (outdoor ${cp.ambientC} °C)`, location: { kind: 'plant' } })
+  if (pl.chAvail < pl.chTotal)
+    add({ id: 'chiller', severity: 'warning', source: 'Facility', message: `Chiller failure: ${pl.chAvail} of ${pl.chTotal} trim chillers available (outdoor ${cp.ambientC} °C)`, location: { kind: 'plant' } })
   const over = pl.tSup - cp.fwsSupplyC
   if (over > 1.5)
     add({

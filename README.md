@@ -11,7 +11,7 @@ npm run build
 
 - **Architecture, simulation model and roadmap:** see [ARCHITECTURE.md](ARCHITECTURE.md).
 - **Hardware values:** each one carries a `datasheet`, `verify` or `assumption` badge and a source. Hover a value in the spec table to see where it comes from.
-- **Status:** Stages 1–8 are built (environment, cameras, racks, servers, component inspection, liquid-cooling architecture, a real-time transient thermal simulation, the 2N electrical chain, the engineering dashboard with alarms, the fault laboratory and the curriculum). Stage 9 is planned.
+- **Status:** All nine stages are built: environment, cameras, racks, servers, component inspection, liquid-cooling architecture, a real-time transient thermal simulation, the 2N electrical chain, the engineering dashboard with alarms, the fault laboratory, the curriculum and the facility design project.
 - **Curriculum:** click **🎓 Learn** in the top bar (or the **Learn** tab). It has 12 modules, from data-centre fundamentals to a complete design project. Each module has:
   - a lesson, real-world examples and calculators (labelled as simplified educational models);
   - **3D demos:** buttons that drive the real scene and simulation;
@@ -20,6 +20,13 @@ npm run build
   - a numeric **assignment** with a worked solution and a saved reflection.
 
   Completing a module opens the next one. The 3D hall and every panel stay free to explore at any time. Progress is saved in the browser; reset it from the course map.
+- **Design project:** click **📐 Design** in the top bar. The brief: a liquid-cooled facility with a mixed B200/B300 fleet, designed within this hall's shell.
+  - Define rack builds and place them in the four rows.
+  - Size the CDUs, setpoints and pumps, the dry coolers and chillers, and the UPS, battery and busways.
+  - Budgets and capacity checks (Q = ṁ·cp·ΔT and the rest of the calculation lab) update as you edit.
+  - **Simulate** runs the coupled models on the design: normal operation, a 35 °C day with one chiller out, a pump trip, UPS loss, utility outage, and CDU loss (informational).
+  - **Build in hall** rebuilds the 3D hall and live simulation from the design, so the dashboard and fault lab work on it.
+  - **Report** exports an HTML engineering report (print to PDF) with configuration, budgets, calculations, results, risks, and every assumption that needs manufacturer or professional validation.
 - **GPU architecture explorer:** open it from the course map or module 2. It is a 3D Blackwell package you can explode, toggle between B200 and B300, and click: dies, SMs, CUDA cores, Tensor Cores, HBM stacks, memory controllers, NV-HBI, NVLink ports, VRMs and the cold plate. A chip-level B200 vs B300 table uses NVIDIA's published figures and marks values NVIDIA does not state for B200.
 - **Fault lab:** click **⚠ Fault lab** in the top bar (or the **Faults** tab). It covers ten faults: pump, leak, blocked pipe, hot GPU, CDU, chiller, UPS, PSU, network switch and excessive rack power.
   - Each fault has controls to inject it and live readouts of the values it affects.

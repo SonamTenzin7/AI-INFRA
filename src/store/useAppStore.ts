@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { HALL_SHOT, RACK_BY_ID, ROW_ENDS, shotForCdu, shotForItem, shotForRack, type CameraShot } from '../data/layout'
+import { HALL_SHOT, RACK_BY_ID, REFERENCE_HALL as REFERENCE_SPEC, ROW_ENDS, racksFromSpec, setRacks, shotForCdu, shotForItem, shotForRack, type CameraShot, type HallSpec } from '../data/layout'
+import { STARTER_DESIGN, type FacilityDesign } from '../design/design'
+import type { ScenarioResult } from '../design/suite'
 import { DEFAULT_COOLING, type CoolingParams } from '../sim/cooling'
 import type { Probe } from '../sim/probe'
 import { DEFAULT_ELEC, type ElecParams } from '../sim/power'
@@ -52,6 +54,18 @@ interface AppState {
   faults: FaultParams
   learn: LearnProgress
   learnModule: string | null
+  /** design project (Stage 9): the draft being edited */
+  design: FacilityDesign
+  designOpen: boolean
+  /** hall currently built in 3D and simulated: null = the reference hall */
+  hallSpec: HallSpec | null
+  /** design name of the built hall */
+  hallName: string | null
+  /** bumps when the built hall changes; scene parts that read the layout remount on it */
+  hallVersion: number
+  /** last simulation test-suite run, stamped with the design it ran on */
+  designResults: { stamp: string; at: string; results: ScenarioResult[] } | null
+  designPassed: boolean
   /** GPU architecture explorer (modal) */
   gpuOpen: boolean
   gpuPick: string | null
@@ -90,6 +104,11 @@ interface AppState {
   setLearn: (fn: (p: LearnProgress) => LearnProgress) => void
   resetLearn: () => void
   openModule: (id: string | null) => void
+  setDesign: (fn: (d: FacilityDesign) => FacilityDesign) => void
+  openDesign: (v: boolean) => void
+  setHall: (spec: HallSpec | null, name?: string | null) => void
+  setDesignResults: (r: AppState['designResults']) => void
+  setDesignPassed: (v: boolean) => void
   openGpu: (v: boolean) => void
   pickGpu: (key: string | null) => void
   openDash: (tab?: DashTab | null) => void
@@ -122,6 +141,13 @@ export const useAppStore = create<AppState>()(
       faults: NO_FAULTS,
       learn: NO_PROGRESS,
       learnModule: null,
+      design: STARTER_DESIGN,
+      designOpen: false,
+      hallSpec: null,
+      hallName: null,
+      hallVersion: 0,
+      designResults: null,
+      designPassed: false,
       gpuOpen: false,
       gpuPick: null,
       gpuSeen: [],
@@ -236,6 +262,14 @@ export const useAppStore = create<AppState>()(
       setLearn: (fn) => set((s) => ({ learn: fn(s.learn) })),
       resetLearn: () => set({ learn: NO_PROGRESS, gpuSeen: [] }),
       openModule: (learnModule) => set({ learnModule }),
+      setDesign: (fn) => set((s) => ({ design: fn(s.design) })),
+      openDesign: (designOpen) => set({ designOpen }),
+      setHall: (spec, name = null) => {
+        setRacks(racksFromSpec(spec ?? REFERENCE_SPEC))
+        set((s) => ({ hallSpec: spec, hallName: spec ? name : null, hallVersion: s.hallVersion + 1 }))
+      },
+      setDesignResults: (designResults) => set({ designResults }),
+      setDesignPassed: (designPassed) => set({ designPassed }),
       openGpu: (gpuOpen) => set({ gpuOpen }),
       pickGpu: (gpuPick) => set((s) => ({ gpuPick, gpuSeen: gpuPick && !s.gpuSeen.includes(gpuPick) ? [...s.gpuSeen, gpuPick] : s.gpuSeen })),
       openDash: (tab = null) => set((s) => ({ dashOpen: true, dashTab: tab ?? s.dashTab })),
@@ -282,9 +316,19 @@ export const useAppStore = create<AppState>()(
       // merge persisted cooling params over defaults so new fields get default values
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<AppState>
-        return { ...current, ...p, cooling: { ...DEFAULT_COOLING, ...(p.cooling ?? {}) }, elec: { ...DEFAULT_ELEC, ...(p.elec ?? {}) }, alarmCfg: { ...DEFAULT_ALARM_CFG, ...(p.alarmCfg ?? {}) }, faults: { ...NO_FAULTS, ...(p.faults ?? {}) }, learn: { ...NO_PROGRESS, ...(p.learn ?? {}) } }
+        // rebuild a saved design hall before the simulation engine initialises from the layout
+        if (p.hallSpec) {
+          try {
+            setRacks(racksFromSpec(p.hallSpec))
+          } catch {
+            p.hallSpec = null
+          }
+        }
+        const design = p.design ? { ...STARTER_DESIGN, ...p.design, cooling: { ...STARTER_DESIGN.cooling, ...p.design.cooling }, elec: { ...STARTER_DESIGN.elec, ...p.design.elec } } : STARTER_DESIGN
+        return {
+          ...current, ...p, design, cooling: { ...DEFAULT_COOLING, ...(p.cooling ?? {}) }, elec: { ...DEFAULT_ELEC, ...(p.elec ?? {}) }, alarmCfg: { ...DEFAULT_ALARM_CFG, ...(p.alarmCfg ?? {}) }, faults: { ...NO_FAULTS, ...(p.faults ?? {}) }, learn: { ...NO_PROGRESS, ...(p.learn ?? {}) } }
       },
-      partialize: (s) => ({ bookmarks: s.bookmarks, showLabels: s.showLabels, cooling: s.cooling, elec: s.elec, alarmCfg: s.alarmCfg, faults: s.faults, learn: s.learn, learnModule: s.learnModule, gpuSeen: s.gpuSeen, dashOpen: s.dashOpen }),
+      partialize: (s) => ({ bookmarks: s.bookmarks, showLabels: s.showLabels, cooling: s.cooling, elec: s.elec, alarmCfg: s.alarmCfg, faults: s.faults, learn: s.learn, learnModule: s.learnModule, design: s.design, hallSpec: s.hallSpec, hallName: s.hallName, designResults: s.designResults, designPassed: s.designPassed, gpuSeen: s.gpuSeen, dashOpen: s.dashOpen }),
     },
   ),
 )

@@ -1,12 +1,13 @@
+import { layoutEpoch } from '../data/layout'
 import { useAppStore } from '../store/useAppStore'
 import { computeCooling, type CoolingParams, type CoolingState } from './cooling'
 import { liveCooling, useSim } from './engine'
 
-let cache: { p: CoolingParams; s: CoolingState } | null = null
+let cache: { p: CoolingParams; epoch: number; s: CoolingState } | null = null
 
 /** Steady-state solution for the current parameters (where the transient will settle). */
 export function coolingFor(p: CoolingParams): CoolingState {
-  if (!cache || cache.p !== p) cache = { p, s: computeCooling(p) }
+  if (!cache || cache.p !== p || cache.epoch !== layoutEpoch()) cache = { p, epoch: layoutEpoch(), s: computeCooling(p) }
   return cache.s
 }
 

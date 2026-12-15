@@ -1,5 +1,5 @@
 import { Grid } from '@react-three/drei'
-import { CDU_X, NET_X, PODS, RACK_H } from '../data/layout'
+import { CDU_X, NET_X, PODS, RACKS, RACK_H } from '../data/layout'
 import { useAppStore } from '../store/useAppStore'
 import { Label } from './Label'
 import { M } from './materials'
@@ -18,6 +18,11 @@ const WALL_H = 4.2
 
 export function Hall() {
   const inspect = useAppStore((s) => s.inspect)
+  useAppStore((s) => s.hallVersion) // pod labels follow the built layout
+  const podSub = (id: number) => {
+    const n = RACKS.filter((r) => r.pod === id).length
+    return `${PODS.find((p) => p.id === id)!.name.replace(/^Pod \d+ · /, '')} · ${n} rack${n === 1 ? '' : 's'}`
+  }
   return (
     <group>
       {/* site ground + building slab */}
@@ -87,8 +92,8 @@ export function Hall() {
         <Box key={z} p={[8.6, 3.95, z]} s={[5, 0.03, 0.12]} m={M.ceilingLight} deco />
       ))}
 
-      <Label position={[0, 3.75, -3]} text="Pod 1" sub="HGX B200 · 16 racks" />
-      <Label position={[0, 3.75, 3]} text="Pod 2" sub="HGX B300 · 16 racks" />
+      <Label position={[0, 3.75, -3]} text="Pod 1" sub={podSub(1)} />
+      <Label position={[0, 3.75, 3]} text="Pod 2" sub={podSub(2)} />
       <Label position={[-4.4, 0.25, -3]} text="Cold aisle" />
       <Label position={[-4.4, 0.25, 3]} text="Cold aisle" />
       <Label position={[-4.4, 0.25, 0]} text="Hot aisle" />

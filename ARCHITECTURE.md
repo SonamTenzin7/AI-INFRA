@@ -47,7 +47,14 @@ src/
     engine.ts        real-time runner, history, live merge into the CoolingState shape
     power.ts         2N power chain (utility → PSU): sources, ATS, UPS/battery state machines, busway breakers, losses, PUE (+ tests)
     alarms.ts        alarm conditions, on-delay, ack/clear state machine (+ tests)
+    world.ts         headless coupled world (thermal + power + faults) for design runs and tests
     faults.ts        fault-lab parameters, the 10-fault catalogue and engineering briefings (+ coupled tests)
+  design/
+    design.ts        design data model, brief, site shell, validation
+    evaluate.ts      budgets and capacity checks on the draft hall (+ tests)
+    suite.ts         simulation scenarios run headless on the draft (+ tests)
+    report.ts        risk register, assumption register, HTML engineering report
+    build.ts         build a design into the live hall / restore the reference hall
   learn/
     types.ts         module / demo / calculator / quiz / challenge / assignment model
     modulesA.ts      modules 1–6;  modulesB.ts  modules 7–12
@@ -79,6 +86,7 @@ src/
     RackPanel.tsx    rack contents and live rack budget
     SpecCard.tsx     B200 vs B300 comparison with source badges
     Learn.tsx        course map, module view (lesson, demos, calculators, quiz, challenge, assignment)
+    DesignStudio.tsx design project: brief, racks & layout, loops, plant, electrical, checks, simulate, report
     GpuExplorer.tsx  3D Blackwell package explorer + chip-level B200/B300 table (data in data/gpuArch.ts)
     HoverTip.tsx     cursor tooltip; WalkOverlay.tsx crosshair and lock prompt
 ```
@@ -155,6 +163,13 @@ Each fault card in the UI has injection controls, live readouts and a recovery a
 - **Tests:** `curriculum.test.ts` checks the structure (12 modules, valid quiz keys, rack/item/KB references). It also checks the gating rules. For every module it runs the reference solution through `runActs` and the headless `runFor` engine step, and asserts that the challenge is not already complete at baseline and is complete after the solution.
 - **GPU explorer:** schematic geometry, not to scale. Every figure comes from NVIDIA's Blackwell Ultra technical blog or the Blackwell architecture page. Values NVIDIA does not publish for B200 (SM count, cores per SM, HBM stack details) are shown as "not stated" rather than inferred.
 
+**Design project (Stage 9, `src/design/`, `src/ui/DesignStudio.tsx`):**
+- **Layout is data.** `RACKS` is built from a `HallSpec` (rack contents per row). `setRacks` replaces it in place and bumps `layoutEpoch()`; every cache derived from the layout checks the epoch (power rows, thermal rows, steady cooling).
+- **Evaluation without touching the live hall.** `withLayout(spec, fn)` installs the draft hall, runs the models synchronously, then restores the live hall. The design studio uses it for live budgets and checks. The simulation suite uses it for six scenarios on a headless `World` (`src/sim/world.ts`, the same step sequence as the engine), about 1 s in total.
+- **Build in hall** stores the spec (persisted; re-applied when the store rehydrates, before the engine initialises), sets the cooling and electrical parameters and re-settles the simulation. Scene parts that read the layout re-render on `hallVersion`, and `<Html>` labels stay mounted. Curriculum demos restore the reference hall first.
+- **Plant sizing** (dry-cooler UA, chiller count and size) is part of `CoolingParams`, so designs, the fault lab and alarms all use the installed plant.
+- **Report:** a self-contained HTML document built from the same evaluation and results, with the assumption register drawn from the hardware and model constants (status and what to validate against).
+
 ## 6. Development roadmap
 
 | Stage | Scope | Status |
@@ -167,4 +182,4 @@ Each fault card in the UI has injection controls, live readouts and a recovery a
 | 6 | Dashboard (KPI tiles, 6 live charts, per-row table, rack power map), alarm system (on-delay, ack, escalation, history, configurable thresholds, 3D beacons), CPU thermal nodes, coolant leak + expansion-tank model, rack configurator | **Built** |
 | 7 | Fault lab: 10 injectable faults driving the physics, live readouts, six-part engineering briefing per fault, recovery actions; facility-water plant (dry coolers + chillers), per-pod job model, per-rack/per-server thermal groups, scene markers | **Built** |
 | 8 | 12 curriculum modules: lessons, live 3D demos, calculators, knowledge checks, simulation-checked challenges, assignments; gating; GPU architecture explorer | **Built** |
-| 9 | Facility design challenge + engineering report export | Planned |
+| 9 | Facility design project: brief and shell, rack builds and layout, CDU/plant/electrical sizing, live calculation lab and capacity checks, coupled simulation suite, build-in-hall, HTML engineering report and design import/export | **Built** |

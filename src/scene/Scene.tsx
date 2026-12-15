@@ -2,6 +2,7 @@ import { Environment, Lightformer, PerformanceMonitor } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { useState } from 'react'
 import { HALL_SHOT, RACKS } from '../data/layout'
+import { useAppStore } from '../store/useAppStore'
 import { CameraRig } from './CameraRig'
 import { Facility } from './Facility'
 import { FlowSync } from './FlowSync'
@@ -16,6 +17,7 @@ import { WalkPicker } from './WalkPicker'
 
 export function Scene() {
   const [dpr, setDpr] = useState(1.5)
+  const hallVersion = useAppStore((s) => s.hallVersion)
   return (
     <Canvas
       shadows
@@ -60,11 +62,12 @@ export function Scene() {
       <Hall />
       <Facility />
       <Overhead />
+      {/* re-rendered (not remounted) when a design is built: hallVersion changes the rack list */}
       {RACKS.map((r) => (
-        <Rack key={r.id} rack={r} />
+        <Rack key={`${r.id}:${hallVersion}`} rack={r} />
       ))}
-
       <SelectionMarker />
+
       <CameraRig />
       <WalkPicker />
     </Canvas>

@@ -63,6 +63,11 @@ export interface CoolingParams {
   leakLpm: number
   /** outdoor dry-bulb temperature seen by the dry coolers, °C */
   ambientC: number
+  /** facility heat-rejection plant (sized in the design studio): dry-cooler bank UA at full fan speed, kW/K */
+  dryUaKwK: number
+  /** installed trim chillers and the cooling capacity of each, kW */
+  chillers: number
+  chillerKw: number
 }
 
 export const DEFAULT_COOLING: CoolingParams = {
@@ -79,6 +84,9 @@ export const DEFAULT_COOLING: CoolingParams = {
   leakRackId: null,
   leakLpm: 2,
   ambientC: 18,
+  dryUaKwK: 300,
+  chillers: 2,
+  chillerKw: 2000,
 }
 
 export type LoopStatus = 'ok' | 'over-capacity' | 'setpoint-lost' | 'no-flow'

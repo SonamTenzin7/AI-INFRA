@@ -33,6 +33,7 @@ const rows = PODS.flatMap((p) =>
  */
 export function Overhead() {
   const inspect = useAppStore((s) => s.inspect)
+  useAppStore((s) => s.hallVersion) // rack drops follow the built layout
   const x0 = CDU_X
   const x1 = NET_X - 0.3
 

@@ -1,4 +1,5 @@
 import { RACK_BY_ID } from '../data/layout'
+import { restoreReferenceHall } from '../design/build'
 import { useSim } from '../sim/engine'
 import { useAppStore } from '../store/useAppStore'
 import type { Act, Ctx } from './types'
@@ -12,6 +13,8 @@ export function runActs(acts: Act[]) {
   for (const a of acts) {
     switch (a.do) {
       case 'baseline':
+        // lessons are written for the reference hall: put it back if a design is built
+        if (app().hallSpec) restoreReferenceHall()
         app().resetCooling()
         app().resetElec()
         app().resetAlarmCfg()
