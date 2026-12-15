@@ -1,3 +1,4 @@
+import { GPU_KB } from './gpuArch'
 /**
  * Component knowledge base. Every inspectable object in the scene maps to one key.
  * Five fields per entry (matches the learning spec):
@@ -515,3 +516,6 @@ export const KB: Record<string, KbEntry> = {
 }
 
 export const KB_KEYS = Object.keys(KB)
+
+// GPU-architecture parts (Stage 8 explorer) share the same knowledge base
+Object.assign(KB, GPU_KB)

@@ -206,6 +206,28 @@ export const useSim = create<SimUi>()((set, get) => ({
 }))
 
 /* fixed-step loop: `speed` simulated steps of 50 ms per 50 ms of wall time */
+function advance(steps: number) {
+  const ui = useSim.getState()
+  const { cooling: p, elec, faults } = useAppStore.getState()
+  for (let i = 0; i < steps; i++) {
+    syncFaults(sim, faults)
+    stepPower(power, sim, p, elec, DYN.stepS)
+    stepSim(sim, p, DYN.stepS, power.supply, faults)
+    if (sim.t - lastAlarmT >= 0.25) {
+      const { alarmCfg } = useAppStore.getState()
+      updateAlarms(alarms, conditions(sim, power, p, elec, alarmCfg), sim.t, alarmCfg, sim.events)
+      lastAlarmT = sim.t
+    }
+    if (sim.t - lastSampleT >= Math.max(1, ui.speed / 10)) sample()
+  }
+}
+
+/** Advance the simulation by `seconds` synchronously (used by the curriculum tests). */
+export function runFor(seconds: number) {
+  advance(Math.round(seconds / DYN.stepS))
+  useSim.setState({ snap: clone(sim), ...publishHistory() })
+}
+
 let tick = 0
 let started = false
 export function startEngine() {
@@ -215,19 +237,7 @@ export function startEngine() {
   setInterval(() => {
     const ui = useSim.getState()
     if (!ui.running) return
-    const { cooling: p, elec, faults } = useAppStore.getState()
-    const steps = Math.max(1, Math.round((ui.speed * TICK_MS) / 1000 / DYN.stepS))
-    for (let i = 0; i < steps; i++) {
-      syncFaults(sim, faults)
-      stepPower(power, sim, p, elec, DYN.stepS)
-      stepSim(sim, p, DYN.stepS, power.supply, faults)
-      if (sim.t - lastAlarmT >= 0.25) {
-        const { alarmCfg } = useAppStore.getState()
-        updateAlarms(alarms, conditions(sim, power, p, elec, alarmCfg), sim.t, alarmCfg, sim.events)
-        lastAlarmT = sim.t
-      }
-      if (sim.t - lastSampleT >= Math.max(1, ui.speed / 10)) sample()
-    }
+    advance(Math.max(1, Math.round((ui.speed * TICK_MS) / 1000 / DYN.stepS)))
     if (++tick % 2 === 0) useSim.setState({ snap: clone(sim), ...publishHistory() })
   }, TICK_MS)
 }

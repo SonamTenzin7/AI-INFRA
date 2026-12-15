@@ -11,7 +11,16 @@ npm run build
 
 - **Architecture, simulation model and roadmap:** see [ARCHITECTURE.md](ARCHITECTURE.md).
 - **Hardware values:** each one carries a `datasheet`, `verify` or `assumption` badge and a source. Hover a value in the spec table to see where it comes from.
-- **Status:** Stages 1–7 are built (environment, cameras, racks, servers, component inspection, liquid-cooling architecture, a real-time transient thermal simulation, the 2N electrical chain, the engineering dashboard with alarms, and the fault laboratory). Stages 8–9 are planned.
+- **Status:** Stages 1–8 are built (environment, cameras, racks, servers, component inspection, liquid-cooling architecture, a real-time transient thermal simulation, the 2N electrical chain, the engineering dashboard with alarms, the fault laboratory and the curriculum). Stage 9 is planned.
+- **Curriculum:** click **🎓 Learn** in the top bar (or the **Learn** tab). It has 12 modules, from data-centre fundamentals to a complete design project. Each module has:
+  - a lesson, real-world examples and calculators (labelled as simplified educational models);
+  - **3D demos:** buttons that drive the real scene and simulation;
+  - a five-question knowledge check; scoring at least 80 % opens the module's exercises;
+  - a **live challenge**, checked against the running simulation;
+  - a numeric **assignment** with a worked solution and a saved reflection.
+
+  Completing a module opens the next one. The 3D hall and every panel stay free to explore at any time. Progress is saved in the browser; reset it from the course map.
+- **GPU architecture explorer:** open it from the course map or module 2. It is a 3D Blackwell package you can explode, toggle between B200 and B300, and click: dies, SMs, CUDA cores, Tensor Cores, HBM stacks, memory controllers, NV-HBI, NVLink ports, VRMs and the cold plate. A chip-level B200 vs B300 table uses NVIDIA's published figures and marks values NVIDIA does not state for B200.
 - **Fault lab:** click **⚠ Fault lab** in the top bar (or the **Faults** tab). It covers ten faults: pump, leak, blocked pipe, hot GPU, CDU, chiller, UPS, PSU, network switch and excessive rack power.
   - Each fault has controls to inject it and live readouts of the values it affects.
   - Each has a briefing: what happened, why, what is affected, how the system responds, how to diagnose it and how to prevent it.

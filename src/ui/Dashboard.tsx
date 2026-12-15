@@ -9,6 +9,7 @@ import { tankLevel } from '../sim/thermal'
 import { useAppStore, type DashTab } from '../store/useAppStore'
 import { AXIS, TOOLTIP_STYLE, fmtT } from './SimControls'
 import { RackConfigurator } from './RackConfigurator'
+import { useLeftInset } from './layout'
 
 /* Categorical slots 1–4 (dark steps), validated together on #0f1216. */
 const C = { sup: '#338ced', ret: '#e76624', gpu: '#00a888', cpu: '#d28e05' }
@@ -44,11 +45,12 @@ export function Dashboard() {
   const openDash = useAppStore((s) => s.openDash)
   const close = useAppStore((s) => s.closeDash)
   const alarms = useSim((s) => s.snap.alarms.active)
+  const left = useLeftInset()
   if (!open) return null
   const crit = alarms.filter((a) => a.severity === 'critical' && a.clearedT === null).length
   const warn = alarms.filter((a) => a.severity === 'warning' && a.clearedT === null).length
   return (
-    <div className="panel absolute right-[404px] bottom-3 left-[312px] z-20 flex h-[46vh] min-h-[380px] flex-col p-3 text-xs">
+    <div style={{ left }} className="panel absolute right-[404px] bottom-3 z-20 flex h-[46vh] min-h-[380px] flex-col p-3 text-xs">
       <div className="mb-2 flex items-center gap-2">
         <h3 className="panel-h">Engineering dashboard · live</h3>
         <div className="ml-3 flex gap-1 rounded border border-white/10 bg-black/20 p-0.5">

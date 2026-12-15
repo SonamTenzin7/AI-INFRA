@@ -6,6 +6,7 @@ import { TopBar } from './ui/TopBar'
 import { WalkOverlay } from './ui/WalkOverlay'
 import { Dashboard } from './ui/Dashboard'
 import { AlarmBanner } from './ui/Annunciator'
+import { GpuExplorer } from './ui/GpuExplorer'
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
       <LeftPanel />
       <Inspector />
       <Dashboard />
+      <GpuExplorer />
       <AlarmBanner />
       <WalkOverlay />
       <HoverTip />

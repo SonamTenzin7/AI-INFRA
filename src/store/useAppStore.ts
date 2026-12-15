@@ -8,7 +8,18 @@ import { DEFAULT_ALARM_CFG, type AlarmCfg } from '../sim/alarms'
 import { NO_FAULTS, type FaultParams } from '../sim/faults'
 
 export type CameraMode = 'orbit' | 'walk'
-export type LeftTab = 'explore' | 'cooling' | 'power' | 'faults'
+export type LeftTab = 'explore' | 'learn' | 'cooling' | 'power' | 'faults'
+
+/** Curriculum progress (Stage 8). Keys are module ids. */
+export interface LearnProgress {
+  /** best knowledge-check score, 0–1 */
+  quiz: Record<string, number>
+  challenge: Record<string, boolean>
+  assignment: Record<string, boolean>
+  /** learner's written answers to the assignment reflection */
+  notes: Record<string, string>
+}
+export const NO_PROGRESS: LearnProgress = { quiz: {}, challenge: {}, assignment: {}, notes: {} }
 export type DashTab = 'overview' | 'rows' | 'racks' | 'alarms'
 
 export interface Bookmark {
@@ -39,6 +50,12 @@ interface AppState {
   alarmCfg: AlarmCfg
   /** injected faults (Stage 7 fault lab) */
   faults: FaultParams
+  learn: LearnProgress
+  learnModule: string | null
+  /** GPU architecture explorer (modal) */
+  gpuOpen: boolean
+  gpuPick: string | null
+  gpuSeen: string[]
   leftTab: LeftTab
   dashOpen: boolean
   dashTab: DashTab
@@ -70,6 +87,11 @@ interface AppState {
   resetAlarmCfg: () => void
   setFaults: (f: Partial<FaultParams>) => void
   clearFaults: () => void
+  setLearn: (fn: (p: LearnProgress) => LearnProgress) => void
+  resetLearn: () => void
+  openModule: (id: string | null) => void
+  openGpu: (v: boolean) => void
+  pickGpu: (key: string | null) => void
   openDash: (tab?: DashTab | null) => void
   closeDash: () => void
   back: () => void
@@ -98,6 +120,11 @@ export const useAppStore = create<AppState>()(
       elec: DEFAULT_ELEC,
       alarmCfg: DEFAULT_ALARM_CFG,
       faults: NO_FAULTS,
+      learn: NO_PROGRESS,
+      learnModule: null,
+      gpuOpen: false,
+      gpuPick: null,
+      gpuSeen: [],
       dashOpen: false,
       dashTab: 'overview',
       leftTab: 'explore',
@@ -206,6 +233,11 @@ export const useAppStore = create<AppState>()(
       resetAlarmCfg: () => set({ alarmCfg: DEFAULT_ALARM_CFG }),
       setFaults: (f) => set((s) => ({ faults: { ...s.faults, ...f } })),
       clearFaults: () => set({ faults: NO_FAULTS }),
+      setLearn: (fn) => set((s) => ({ learn: fn(s.learn) })),
+      resetLearn: () => set({ learn: NO_PROGRESS, gpuSeen: [] }),
+      openModule: (learnModule) => set({ learnModule }),
+      openGpu: (gpuOpen) => set({ gpuOpen }),
+      pickGpu: (gpuPick) => set((s) => ({ gpuPick, gpuSeen: gpuPick && !s.gpuSeen.includes(gpuPick) ? [...s.gpuSeen, gpuPick] : s.gpuSeen })),
       openDash: (tab = null) => set((s) => ({ dashOpen: true, dashTab: tab ?? s.dashTab })),
       closeDash: () => set({ dashOpen: false }),
       setLeftTab: (leftTab) => set({ leftTab }),
@@ -250,12 +282,12 @@ export const useAppStore = create<AppState>()(
       // merge persisted cooling params over defaults so new fields get default values
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<AppState>
-        return { ...current, ...p, cooling: { ...DEFAULT_COOLING, ...(p.cooling ?? {}) }, elec: { ...DEFAULT_ELEC, ...(p.elec ?? {}) }, alarmCfg: { ...DEFAULT_ALARM_CFG, ...(p.alarmCfg ?? {}) }, faults: { ...NO_FAULTS, ...(p.faults ?? {}) } }
+        return { ...current, ...p, cooling: { ...DEFAULT_COOLING, ...(p.cooling ?? {}) }, elec: { ...DEFAULT_ELEC, ...(p.elec ?? {}) }, alarmCfg: { ...DEFAULT_ALARM_CFG, ...(p.alarmCfg ?? {}) }, faults: { ...NO_FAULTS, ...(p.faults ?? {}) }, learn: { ...NO_PROGRESS, ...(p.learn ?? {}) } }
       },
-      partialize: (s) => ({ bookmarks: s.bookmarks, showLabels: s.showLabels, cooling: s.cooling, elec: s.elec, alarmCfg: s.alarmCfg, faults: s.faults, dashOpen: s.dashOpen }),
+      partialize: (s) => ({ bookmarks: s.bookmarks, showLabels: s.showLabels, cooling: s.cooling, elec: s.elec, alarmCfg: s.alarmCfg, faults: s.faults, learn: s.learn, learnModule: s.learnModule, gpuSeen: s.gpuSeen, dashOpen: s.dashOpen }),
     },
   ),
 )
 
 // Dev-only handle for automated UI checks.
-if (import.meta.env.DEV) (window as unknown as { __app: typeof useAppStore }).__app = useAppStore
+if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __app: typeof useAppStore }).__app = useAppStore

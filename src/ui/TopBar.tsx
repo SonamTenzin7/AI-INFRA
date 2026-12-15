@@ -48,6 +48,7 @@ export function TopBar() {
         ))}
       </nav>
       <div className="ml-auto flex items-center gap-1.5">
+        <LearnButton />
         <FaultLabButton />
         <Annunciator />
         <div className="mx-2 h-5 w-px bg-white/10" />
@@ -75,6 +76,17 @@ function FaultLabButton() {
       onClick={() => setTab(on ? 'explore' : 'faults')}
     >
       ⚠ Fault lab{n ? ` · ${n} active` : ''}
+    </button>
+  )
+}
+
+function LearnButton() {
+  const tab = useAppStore((s) => s.leftTab)
+  const setTab = useAppStore((s) => s.setLeftTab)
+  const on = tab === 'learn'
+  return (
+    <button className={`btn whitespace-nowrap ${on ? 'btn-on' : ''}`} title="Curriculum: 12 modules with demos, calculators, checks and challenges" onClick={() => setTab(on ? 'explore' : 'learn')}>
+      🎓 Learn
     </button>
   )
 }

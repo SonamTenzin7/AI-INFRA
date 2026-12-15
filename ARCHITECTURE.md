@@ -48,6 +48,12 @@ src/
     power.ts         2N power chain (utility → PSU): sources, ATS, UPS/battery state machines, busway breakers, losses, PUE (+ tests)
     alarms.ts        alarm conditions, on-delay, ack/clear state machine (+ tests)
     faults.ts        fault-lab parameters, the 10-fault catalogue and engineering briefings (+ coupled tests)
+  learn/
+    types.ts         module / demo / calculator / quiz / challenge / assignment model
+    modulesA.ts      modules 1–6;  modulesB.ts  modules 7–12
+    curriculum.ts    module list, gating rules, step latching (+ tests that solve every challenge in the live engine)
+    run.ts           runs demo steps against the real stores; builds the live challenge context
+    helpers.ts       read-only checks used by challenge steps
   store/
     useAppStore.ts   camera mode, selection, rack/server interaction state, bookmarks
   scene/
@@ -72,6 +78,8 @@ src/
     Inspector.tsx    knowledge-base card for the selected component
     RackPanel.tsx    rack contents and live rack budget
     SpecCard.tsx     B200 vs B300 comparison with source badges
+    Learn.tsx        course map, module view (lesson, demos, calculators, quiz, challenge, assignment)
+    GpuExplorer.tsx  3D Blackwell package explorer + chip-level B200/B300 table (data in data/gpuArch.ts)
     HoverTip.tsx     cursor tooltip; WalkOverlay.tsx crosshair and lock prompt
 ```
 
@@ -137,6 +145,16 @@ Supporting model changes:
 
 Each fault card in the UI has injection controls, live readouts and a recovery action. It also has the six-part briefing: what happened, why, what is affected, how the system responds, how to diagnose it and how to prevent it. **Recover all** clears every fault, refills the loops, resets breakers and resets the GPUs.
 
+**Curriculum (Stage 8, `src/learn/`, `src/ui/Learn.tsx`):** content is data; the UI and the tests read the same module objects.
+- **Demos** are lists of actions (`baseline`, `pull`, `cooling`, `faults`, `fly`, …) that `runActs` applies to the real app store and simulation. Nothing is scripted animation.
+- **Challenges** are ordered predicates over a live context: the simulation snapshot, the parameters, the alarm configuration and the view state. The UI polls them every 0.4 s, and steps latch in order. Time-dependent goals (for example module 12's hot day) also require sustained simulated time, so a challenge can't be passed before the physics has responded.
+- **Gating:**
+  - a module's knowledge check (≥ 80 %) opens its challenge and assignment;
+  - a complete module (quiz, challenge and assignment) opens the next;
+  - the 3D environment and all panels are never locked.
+- **Tests:** `curriculum.test.ts` checks the structure (12 modules, valid quiz keys, rack/item/KB references). It also checks the gating rules. For every module it runs the reference solution through `runActs` and the headless `runFor` engine step, and asserts that the challenge is not already complete at baseline and is complete after the solution.
+- **GPU explorer:** schematic geometry, not to scale. Every figure comes from NVIDIA's Blackwell Ultra technical blog or the Blackwell architecture page. Values NVIDIA does not publish for B200 (SM count, cores per SM, HBM stack details) are shown as "not stated" rather than inferred.
+
 ## 6. Development roadmap
 
 | Stage | Scope | Status |
@@ -148,5 +166,5 @@ Each fault card in the UI has injection controls, live readouts and a recovery a
 | 5 | Power chain model + scene (utility → GPU), UPS events | **Built** |
 | 6 | Dashboard (KPI tiles, 6 live charts, per-row table, rack power map), alarm system (on-delay, ack, escalation, history, configurable thresholds, 3D beacons), CPU thermal nodes, coolant leak + expansion-tank model, rack configurator | **Built** |
 | 7 | Fault lab: 10 injectable faults driving the physics, live readouts, six-part engineering briefing per fault, recovery actions; facility-water plant (dry coolers + chillers), per-pod job model, per-rack/per-server thermal groups, scene markers | **Built** |
-| 8 | 12 curriculum modules, gated exercises, knowledge checks | Planned |
+| 8 | 12 curriculum modules: lessons, live 3D demos, calculators, knowledge checks, simulation-checked challenges, assignments; gating; GPU architecture explorer | **Built** |
 | 9 | Facility design challenge + engineering report export | Planned |
